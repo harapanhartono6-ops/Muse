@@ -1,0 +1,147 @@
+{
+  "schema_version": 1,
+  "scope": "Selected runtime evidence from the user-supplied archive; no partition contents or complete device-tree dump.",
+  "archive_sha256": "8dffc7fbaf51061de5dd07e3ee002a7db50d290795cecb11d5f2f153b5dfeef2",
+  "config_file": "muse-running.config",
+  "config_sha256": "fda3d776cff04476b5d8f2cc495c944f2be14347aadb792793916da99f113a09",
+  "config_bytes": 170994,
+  "kernel_release": "4.14.357-Muse-meta-",
+  "source_commit": null,
+  "device": "RMX2061",
+  "soc": {
+    "family": "Snapdragon",
+    "machine": "SDM720G",
+    "soc_id": 443,
+    "revision": "1.1"
+  },
+  "devicetree": {
+    "model": "IDP",
+    "compatible": [
+      "qcom,atoll-ab-idp",
+      "qcom,atoll-ab",
+      "qcom,idp"
+    ],
+    "qcom,msm-id": [
+      443,
+      0
+    ],
+    "qcom,board-id": [
+      34,
+      0
+    ],
+    "qcom,pmic-id": null
+  },
+  "lcd": {
+    "version": "nt36672c",
+    "manufacturer": "jdi vdo mode"
+  },
+  "touch": {
+    "version": "0xNVT_JDI08",
+    "manufacturer": "JDI",
+    "firmware": "tp/19721/FW_NT36672C_NF_JDI.img"
+  },
+  "reported_ab_update": false,
+  "reported_slot_suffix": "",
+  "partition_link_targets": {
+    "boot": "/dev/block/sde11",
+    "recovery": "/dev/block/sde23",
+    "dtbo": "/dev/block/sde19",
+    "vbmeta": "/dev/block/sde18"
+  },
+  "partition_link_prefixes": [
+    "/dev/block/by-name",
+    "/dev/block/bootdevice/by-name"
+  ],
+  "collection_read_errors": [],
+  "unavailable": [
+    "/sys/firmware/devicetree/base/qcom,pmic-id"
+  ],
+  "rom_config_sha256": "9dee85e91b238e34e256847f1ce48023b16e33831fa2e0555615db3dd15e084e",
+  "config_differences_from_rom": {
+    "CONFIG_ANON_MIN_KBYTES": {
+      "rom": "0",
+      "muse": null
+    },
+    "CONFIG_CLEAN_LOW_KBYTES": {
+      "rom": "150000",
+      "muse": null
+    },
+    "CONFIG_CLEAN_MIN_KBYTES": {
+      "rom": "0",
+      "muse": null
+    },
+    "CONFIG_DEFAULT_HOSTNAME": {
+      "rom": "\"AminFauzi\"",
+      "muse": "\"Kitshune\""
+    },
+    "CONFIG_FORCE_FAST_CHARGE": {
+      "rom": "y",
+      "muse": null
+    },
+    "CONFIG_KPROBES": {
+      "rom": "y",
+      "muse": "n"
+    },
+    "CONFIG_KPROBES_SANITY_TEST": {
+      "rom": "n",
+      "muse": null
+    },
+    "CONFIG_KPROBE_EVENTS": {
+      "rom": "y",
+      "muse": null
+    },
+    "CONFIG_KRETPROBES": {
+      "rom": "y",
+      "muse": null
+    },
+    "CONFIG_KSU_ALLOWLIST_WORKAROUND": {
+      "rom": "n",
+      "muse": null
+    },
+    "CONFIG_KSU_FULL_NAME_FORMAT": {
+      "rom": null,
+      "muse": "\"%TAG_NAME%-%COMMIT_SHA%\""
+    },
+    "CONFIG_KSU_MANUAL_HOOK": {
+      "rom": "y",
+      "muse": "n"
+    },
+    "CONFIG_KSU_MULTI_MANAGER_SUPPORT": {
+      "rom": null,
+      "muse": "y"
+    },
+    "CONFIG_KSU_SUSFS_SUS_MEMFD": {
+      "rom": "n",
+      "muse": null
+    },
+    "CONFIG_KSU_SUSFS_TRY_UMOUNT": {
+      "rom": "y",
+      "muse": null
+    },
+    "CONFIG_KSU_TOOLKIT_SUPPORT": {
+      "rom": null,
+      "muse": "n"
+    },
+    "CONFIG_KSU_TRACEPOINT_HOOK": {
+      "rom": null,
+      "muse": "n"
+    },
+    "CONFIG_LOCALVERSION": {
+      "rom": "\"-HyperFusionX-Zenith-KSUN\"",
+      "muse": "\"-Muse-meta-\""
+    },
+    "CONFIG_NET_SCTPPROBE": {
+      "rom": "n",
+      "muse": null
+    },
+    "CONFIG_NET_TCPPROBE": {
+      "rom": "n",
+      "muse": null
+    }
+  },
+  "limitations": [
+    "Root properties do not independently establish bootloader lock or AVB state.",
+    "Firmware path and matching board IDs support the 19721 source candidate; they do not identify the installed source commit.",
+    "No raw partition was read by the collector; boot image format here remains ROM-archive evidence."
+  ]
+}

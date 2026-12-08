@@ -32,6 +32,7 @@
 *.o.*
 *.order
 *.patch
+!porting/rmx2061/upstream-backports/*.patch
 *.s
 *.so
 *.so.dbg

@@ -8,7 +8,11 @@ on:
       - .github/workflows/muse-port-lab.yml
       - .github/scripts/muse-port-audit.sh
       - .github/scripts/muse-rom-audit.py
+      - .github/scripts/muse-config-gap.py
+      - .github/scripts/muse-sm7125-probe.sh
       - .github/scripts/tests/**
+      - drivers/soc/qcom/llcc-atoll.c
+      - porting/rmx2061/**
   workflow_dispatch:
     inputs:
       inspect_rom:
@@ -31,7 +35,7 @@ concurrency:
 
 jobs:
   rom-inspector-tests:
-    name: Validate ROM inspector without network
+    name: Validate evidence tools without network
     runs-on: ubuntu-22.04
     timeout-minutes: 5
     steps:
@@ -65,11 +69,24 @@ jobs:
           retention-days: 14
 
   upstream-config-gap:
-    name: Compare original ROM config with exact 5.15.227 - no kernel build
-    needs: rom-evidence
+    name: Compare ${{ matrix.label }} config with exact 5.15.227
+    needs: [rom-inspector-tests, rom-evidence]
+    if: ${{ !cancelled() && needs.rom-inspector-tests.result == 'success' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON((github.event_name == 'push' || inputs.inspect_rom) && '[{"id":"rom","label":"ROM HyperFusionX"},{"id":"muse-runtime","label":"Running Muse"}]' || '[{"id":"muse-runtime","label":"Running Muse"}]') }}
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     steps:
+      - name: Checkout configuration tools and selected runtime evidence
+        uses: actions/checkout@v4
+        with:
+          path: port-kit
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts
+            porting/rmx2061/runtime
       - name: Checkout the actual target kernel source
         uses: actions/checkout@v4
         with:
@@ -77,73 +94,103 @@ jobs:
           ref: 9bdc23a21e3dd189f7352bc41f3c7f225a21ec07
           fetch-depth: 1
           persist-credentials: false
+          path: upstream
       - name: Download original ROM configuration
+        if: ${{ matrix.id == 'rom' && needs.rom-evidence.result == 'success' }}
         uses: actions/download-artifact@v4
         with:
           name: NOT-FLASHABLE-rom-evidence-${{ github.run_id }}
           path: rom-evidence
+      - name: Fail a requested ROM comparison if evidence is unavailable
+        if: ${{ matrix.id == 'rom' && needs.rom-evidence.result != 'success' }}
+        run: |
+          echo '::error::Requested ROM configuration comparison has no ROM evidence.'
+          exit 1
       - name: Install Kconfig prerequisites
+        if: ${{ matrix.id == 'muse-runtime' || needs.rom-evidence.result == 'success' }}
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential gcc-aarch64-linux-gnu bc bison flex
-      - name: Resolve ROM configuration on 5.15.227 and report lost settings
+      - name: Resolve the selected configuration on 5.15.227
+        if: ${{ matrix.id == 'muse-runtime' || needs.rom-evidence.result == 'success' }}
         shell: bash
+        env:
+          CONFIG_ID: ${{ matrix.id }}
+          CONFIG_LABEL: ${{ matrix.label }}
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 9bdc23a21e3dd189f7352bc41f3c7f225a21ec07
-          test "$(make -s kernelversion)" = 5.15.227
-          mkdir -p out evidence
-          git rev-parse HEAD > evidence/target-source-commit.txt
-          cp rom-evidence/rom-kernel.config evidence/original-rom.config
-          cp rom-evidence/rom-kernel.config out/.config
-          make O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig \
-            2>&1 | tee evidence/configure.log
-          cp out/.config evidence/upstream-resolved.config
-          python3 - <<'PY'
+          test "$(git -C upstream rev-parse HEAD)" = 9bdc23a21e3dd189f7352bc41f3c7f225a21ec07
+          test "$(make -s -C upstream kernelversion)" = 5.15.227
+          mkdir -p upstream/out evidence
+          git -C upstream rev-parse HEAD > evidence/target-source-commit.txt
+          if [ "$CONFIG_ID" = muse-runtime ]; then
+            python3 - <<'PY'
+          import hashlib
           import json
-          import os
           from pathlib import Path
-
-          def config(path):
-              result = {}
-              for line in Path(path).read_text().splitlines():
-                  if line.startswith('CONFIG_') and '=' in line:
-                      key, value = line.split('=', 1)
-                      result[key] = value
-                  elif line.startswith('# CONFIG_') and line.endswith(' is not set'):
-                      result[line[2:-11]] = 'n'
-              return result
-
-          before = config('evidence/original-rom.config')
-          after = config('evidence/upstream-resolved.config')
-          requested = {k: v for k, v in before.items() if v != 'n'}
-          missing = {k: v for k, v in requested.items() if k not in after}
-          changed = {k: {'rom': v, 'target': after[k]} for k, v in requested.items()
-                     if k in after and after[k] != v}
-          critical = {k: {'rom': before.get(k), 'target': after.get(k)} for k in (
-              'CONFIG_ARCH_ATOLL', 'CONFIG_QCOM_KGSL', 'CONFIG_ION',
-              'CONFIG_ANDROID_BINDER_IPC', 'CONFIG_MODULES', 'CONFIG_MODVERSIONS',
-              'CONFIG_SCSI_UFS_QCOM', 'CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE')}
-          report = {'target': '5.15.227', 'missing_settings': missing,
-                    'changed_settings': changed, 'selected_hardware_settings': critical,
-                    'scope': 'Kconfig resolution only; not a port, driver test or boot test.'}
-          Path('evidence/config-gap.json').write_text(json.dumps(report, indent=2) + '\n')
-          Path('evidence/READ-ME.txt').write_text(
-              'NOT A DEVICE PORT. These configs are evidence, not a build prescription.\n'
-              'olddefconfig discards unknown symbols and resolves dependencies automatically.\n'
-              'A retained symbol does not prove driver, device-tree or vendor ABI compatibility.\n')
-          print(json.dumps(critical, indent=2))
-          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
-              summary.write('## ROM config compared with Linux 5.15.227\n\n')
-              summary.write(f'{len(missing)} original settings absent; '
-                            f'{len(changed)} settings changed during Kconfig resolution.\n\n')
-              summary.write('**A successful configuration check is not an RMX2061 port.**\n')
+          root = Path('port-kit/porting/rmx2061/runtime')
+          metadata = json.loads((root / 'evidence.json').read_text())
+          data = (root / 'muse-running.config').read_bytes()
+          assert hashlib.sha256(data).hexdigest() == metadata['config_sha256']
+          assert len(data) == metadata['config_bytes']
+          assert metadata['device'] == 'RMX2061'
           PY
+            cp port-kit/porting/rmx2061/runtime/muse-running.config evidence/original.config
+          else
+            cp rom-evidence/rom-kernel.config evidence/original.config
+          fi
+          cp evidence/original.config upstream/out/.config
+          make -C upstream O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig \
+            2>&1 | tee evidence/configure.log
+          cp upstream/out/.config evidence/upstream-resolved.config
+          python3 port-kit/.github/scripts/muse-config-gap.py \
+            --original evidence/original.config --resolved evidence/upstream-resolved.config \
+            --label "$CONFIG_LABEL" --output evidence
       - name: Upload target configuration evidence even on failure
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: NOT-FLASHABLE-config-gap-5.15.227-${{ github.run_id }}
+          name: NOT-FLASHABLE-config-gap-${{ matrix.id }}-5.15.227-${{ github.run_id }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 14
+
+  sm7125-source-probe:
+    name: Compile SM7125 SoC DTS and SC7180 driver objects - no phone image
+    needs: rom-inspector-tests
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout port tooling and attributed upstream backport
+        uses: actions/checkout@v4
+        with:
+          path: port-kit
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts
+            porting/rmx2061
+            drivers/soc/qcom
+      - name: Checkout exact Linux 5.15.227
+        uses: actions/checkout@v4
+        with:
+          repository: gregkh/linux
+          ref: 9bdc23a21e3dd189f7352bc41f3c7f225a21ec07
+          fetch-depth: 1
+          persist-credentials: false
+          path: upstream
+      - name: Install ARM64 and device-tree build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential gcc-aarch64-linux-gnu bc bison flex \
+            libssl-dev libelf-dev device-tree-compiler
+      - name: Apply SM7125 SoC backport and compile selected source
+        shell: bash
+        run: bash port-kit/.github/scripts/muse-sm7125-probe.sh upstream port-kit evidence
+      - name: Upload compilation evidence without DTB, objects or Image
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOT-FLASHABLE-sm7125-source-probe-${{ github.run_id }}
           path: evidence/
           if-no-files-found: warn
           retention-days: 14
