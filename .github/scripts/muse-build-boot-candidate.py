@@ -120,13 +120,14 @@ def main():
     (outdir / 'dtb.sha256').write_text(
         __import__('hashlib').sha256(dtb.read_bytes()).hexdigest() + '  rmx2061.dtb\n')
 
-    # 5) Repack a candidate boot.img (kernel + dtb + original ramdisk).
-    #    We need the original ramdisk. If not present, build a trivial one.
-    rd_src = Path('/tmp/original-ramdisk.gz')
+    # 5) Repack a candidate boot.img (kernel + dtb + ramdisk).
+    #    Prefer the original ROM ramdisk when supplied (env ORIGINAL_RAMDISK).
+    rd_src = Path(os.environ.get('ORIGINAL_RAMDISK', ''))
     if not rd_src.exists():
         # minimal placeholder ramdisk so the toolchain is testable
         with open(outdir / 'placeholder.txt', 'w') as f:
             f.write('placeholder ramdisk - not bootable\n')
+        rd_src = outdir / 'placeholder-ramdisk.gz'
         run(['gzip', '-c', str(outdir / 'placeholder.txt')], stdout=rd_src.open('wb'))
     ramdisk = rd_src.read_bytes()
     # kernel image (compressed gzip) like the ROM
@@ -154,12 +155,12 @@ def main():
         f.seek(28); f.write(struct.pack('<I', rload))             # ramdisk_addr
         f.seek(32); f.write(struct.pack('<I', 0x100))             # second_size (tags)
         f.seek(36); f.write(struct.pack('<I', tload))             # second_addr (dtb)
-        f.seek(40); f.write(struct.pack('<I', 0))                 # tags_addr
-        f.seek(44); f.write(struct.pack('<I', 0))                 # page_size again? no
-        # kernel_offset / ramdisk_offset / second_offset at 1640..? keep 0
-        f.seek(1632); f.write(struct.pack('<I', 0))               # kernel_offset
-        f.seek(1636); f.write(struct.pack('<I', 0))               # ramdisk_offset
-        f.seek(1640); f.write(struct.pack('<I', 0))               # second_offset
+        f.seek(40); f.write(struct.pack('<I', 0x100))            # tags_addr
+        f.seek(44); f.write(b'bootdebug_rmx2061\0'.ljust(16, b'\0'))  # name
+        # v2 fields (offsets 1640+ per AOSP boot image header):
+        f.seek(1640); f.write(struct.pack('<I', 0))               # recovery_dtbo_size
+        f.seek(1644); f.write(struct.pack('<I', 0))               # recovery_dtbo_offset
+        f.seek(1648); f.write(struct.pack('<I', 0))               # header_size
     print('candidate boot.img written:', (outdir / 'boot-candidate.img').stat().st_size, 'bytes')
     (outdir / 'READ-ME.txt').write_text(
         'CANDIDATE BOOT IMAGE FOR DEBUG ONLY - NOT VALIDATED ON HARDWARE.\n'
