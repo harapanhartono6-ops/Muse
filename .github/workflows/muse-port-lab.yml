@@ -1,0 +1,107 @@
+name: Muse 5.15 Port Lab - NOT FLASHABLE
+
+on:
+  push:
+    branches:
+      - port/rmx2061-5.15
+    paths:
+      - .github/workflows/muse-port-lab.yml
+      - .github/scripts/muse-port-audit.sh
+  workflow_dispatch:
+    inputs:
+      build_generic_baseline:
+        description: Also build generic 5.15.227 - NOT an RMX2061 port
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: muse-port-lab-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Inventory current device tree - no source changes
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install inventory tool
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ripgrep
+      - name: Collect source and vendor evidence
+        run: bash .github/scripts/muse-port-audit.sh
+      - name: Upload source inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: muse-source-audit-${{ github.run_id }}
+          path: out/port-audit/
+          if-no-files-found: error
+          retention-days: 14
+
+  upstream-baseline:
+    name: Generic upstream 5.15.227 build - NOT a phone port
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_generic_baseline }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout exact Linux v5.15.227 source
+        uses: actions/checkout@v4
+        with:
+          repository: gregkh/linux
+          ref: 9bdc23a21e3dd189f7352bc41f3c7f225a21ec07
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Install cross compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential gcc-aarch64-linux-gnu \
+            bc bison flex libssl-dev libelf-dev python3
+      - name: Verify source identity and configure
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 9bdc23a21e3dd189f7352bc41f3c7f225a21ec07
+          test "$(make -s kernelversion)" = 5.15.227
+          mkdir -p out evidence
+          printf '%s\n' \
+            'NOT FLASHABLE. GENERIC ARM64 UPSTREAM BASELINE ONLY.' \
+            'No RMX2061 device tree, Android vendor compatibility or boot validation.' \
+            'A successful build is NOT a successful Realme 6 Pro port.' \
+            > evidence/NOT-FOR-FLASHING.txt
+          git rev-parse HEAD > evidence/source-commit.txt
+          aarch64-linux-gnu-gcc --version > evidence/compiler.txt
+          uname -a > evidence/runner.txt
+          make O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- defconfig \
+            2>&1 | tee evidence/configure.log
+          cp out/.config evidence/kernel.config
+      - name: Compile generic ARM64 Image only
+        shell: bash
+        run: |
+          set -euo pipefail
+          make -j2 O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- Image \
+            2>&1 | tee evidence/build.log
+          test -s out/arch/arm64/boot/Image
+          make -s O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- kernelrelease \
+            > evidence/kernelrelease.txt
+          sha256sum out/arch/arm64/boot/Image > evidence/Image.sha256
+          cp out/arch/arm64/boot/Image evidence/GENERIC-NOT-FOR-RMX2061.Image
+          printf '%s\n' \
+            '## Generic upstream 5.15.227 baseline compiled' \
+            '**NOT a device port. Do not flash this Image.**' \
+            'RMX2061 drivers, devicetree and Android vendor compatibility are not implemented.' \
+            >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload baseline evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOT-FLASHABLE-upstream-5.15.227-${{ github.run_id }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 7
