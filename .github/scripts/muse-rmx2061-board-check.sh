@@ -54,8 +54,10 @@ add_defs = r"""
 """
 htext = header.read_text()
 assert '#define QPHY_V3_PCS_UFS_PHY_START' not in htext
-htext = htext.replace('\n#endif /* __QCOM_QMP_PHY_H__ */',
-                      add_defs + '\n#endif /* __QCOM_QMP_PHY_H__ */')
+htext = htext.rstrip()
+if not htext.endswith('\n#endif'):
+    raise SystemExit('unexpected QMP header tail')
+htext = htext[:-len('\n#endif')] + add_defs + '\n#endif\n'
 header.write_text(htext)
 
 tables = r"""
