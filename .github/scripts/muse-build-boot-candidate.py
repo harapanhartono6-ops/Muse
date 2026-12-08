@@ -50,11 +50,15 @@ def main():
         'boardcheck', kit / '.github/scripts/muse-rmx2061-board-check.sh')
     # The .sh is not importable; we instead source the same python block by
     # extracting it. Simpler: apply the two patch files if they exist.
-    for patch in ('0001-arm64-dts-qcom-add-sm7125.patch',
-                  '0002-phy-qcom-qmp-sm7150-ufs.patch'):
-        p = kit / 'porting/rmx2061/upstream-backports' / patch
-        if p.exists():
-            run(['git', '-C', str(target), 'apply', str(p)])
+    # Apply the SM7125 SoC DTS backport (patch file is valid).
+    sm7125 = kit / 'porting/rmx2061/upstream-backports/0001-arm64-dts-qcom-add-sm7125.patch'
+    if sm7125.exists():
+        run(['git', '-C', str(target), 'apply', str(sm7125)])
+    # Apply the SM7150 UFS PHY variant by running the generator embedded in the
+    # board-check script (the standalone 0002 patch is kept for reference only).
+    board_check = (kit / '.github/scripts/muse-rmx2061-board-check.sh').read_text()
+    inner = board_check.split("<<'PYINNER'", 1)[1].split("PYINNER", 1)[0]
+    run(['python3', '-', str(target)], input=inner, text=True)
     # Install board DTS
     board = kit / 'porting/rmx2061/dts/rmx2061.dts'
     dst = target / 'arch/arm64/boot/dts/qcom/rmx2061.dts'
