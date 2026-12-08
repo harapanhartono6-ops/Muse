@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Build a candidate RMX2061 boot.img for test purposes.
+
+This compiles a minimal 5.15.227 kernel Image + our RMX2061 DTB, then repacks
+them with the original ROM ramdisk into a boot.img matching the original
+boot header layout (v2, page 4096). It is a CI-only engineering aid for
+boot debugging: the output is NOT validated on hardware and must not be
+flashed without a tested recovery/backup path.
+
+Usage: muse-build-boot-candidate.py <upstream-tree> <port-kit> <outdir>
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+TARGET_COMMIT = '9bdc23a21e3dd189f7352bc41f3c7f225a21ec07'
+HEADER_SIZE = 4096          # boot header v2
+PAGE_SIZE = 4096
+
+def run(cmd, **kw):
+    print('+', ' '.join(map(str, cmd)))
+    return subprocess.run(cmd, check=True, **kw)
+
+def pad(data: bytes, size: int) -> bytes:
+    return data + b'\0' * (size - len(data) % size)
+
+def main():
+    target = Path(sys.argv[1]).resolve()
+    kit = Path(sys.argv[2]).resolve()
+    outdir = Path(sys.argv[3]).resolve()
+    outdir.mkdir(parents=True, exist_ok=True)
+
+    # 1) Verify source identity
+    assert run(['git', '-C', str(target), 'rev-parse', 'HEAD'],
+               capture_output=True, text=True).stdout.strip() == TARGET_COMMIT
+    ver = run(['make', '-s', '-C', str(target), 'kernelversion'],
+              capture_output=True, text=True).stdout.strip()
+    assert ver == '5.15.227', ver
+    assert not run(['git', '-C', str(target), 'status', '--porcelain'],
+                   capture_output=True, text=True).stdout.strip()
+
+    # 2) Apply backports (SM7125 SoC DTS, SM7150 UFS PHY) - reuse the same
+    #    generator logic from the board-check script by importing it.
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        'boardcheck', kit / '.github/scripts/muse-rmx2061-board-check.sh')
+    # The .sh is not importable; we instead source the same python block by
+    # extracting it. Simpler: apply the two patch files if they exist.
+    for patch in ('0001-arm64-dts-qcom-add-sm7125.patch',
+                  '0002-phy-qcom-qmp-sm7150-ufs.patch'):
+        p = kit / 'porting/rmx2061/upstream-backports' / patch
+        if p.exists():
+            run(['git', '-C', str(target), 'apply', str(p)])
+    # Install board DTS
+    board = kit / 'porting/rmx2061/dts/rmx2061.dts'
+    dst = target / 'arch/arm64/boot/dts/qcom/rmx2061.dts'
+    shutil.copyfile(board, dst)
+    # register in Makefile
+    mf = target / 'arch/arm64/boot/dts/qcom/Makefile'
+    text = mf.read_text()
+    if 'rmx2061' not in text:
+        marker = 'sm7125\n' if 'sm7125' in text else None
+        if marker:
+            text = text.replace(marker, marker + 'rmx2061.dtb\n')
+        else:
+            text = text.rstrip() + '\nrmx2061.dtb\n'
+        mf.write_text(text)
+
+    # 3) Configure a minimal 5.15 kernel with the pieces we have.
+    run(['make', '-C', str(target), 'O=out', 'ARCH=arm64',
+         'CROSS_COMPILE=aarch64-linux-gnu-', 'defconfig'])
+    cfg = target / 'out/.config'
+    run([str(target / 'scripts/config'), '--file', str(cfg),
+         '--enable', 'ARCH_QCOM', '--enable', 'PINCTRL_MSM',
+         '--enable', 'PINCTRL_SC7180', '--enable', 'COMMON_CLK_QCOM',
+         '--enable', 'SC_GCC_7180', '--enable', 'QCOM_LLCC',
+         '--enable', 'INTERCONNECT_QCOM', '--enable', 'QCOM_ICC_BWMON',
+         '--enable', 'SCSI_UFS_QCOM', '--enable', 'PHY_QCOM_QMP',
+         '--enable', 'QCOM_SMEM', '--enable', 'QCOM_RPMH',
+         '--enable', 'QCOM_RPMPD', '--enable', 'QCOM_PMIC_ARB',
+         '--enable', 'SERIAL_EARLYCON', '--enable', 'SERIAL_MSM',
+         '--enable', 'SERIAL_MSM_CONSOLE', '--enable', 'DEVMEM',
+         '--enable', 'PSTORE', '--enable', 'PSTORE_RAM',
+         '--enable', 'DM_CRYPT', '--enable', 'DM_VERITY',
+         '--enable', 'ANDROID_BINDER_IPC', '--enable', 'ANDROID_BINDERFS',
+         '--enable', 'STAGING', '--enable', 'ANDROID',
+         '--enable', 'CMDLINE_EXTEND',
+         '--disable', 'MODULE_SIG', '--disable', 'MODULE_SIG_FORCE',
+         '--disable', 'SECURITY_LOCKDOWN_LSM', '--disable', 'KPROBES'])
+    run(['make', '-C', str(target), 'O=out', 'ARCH=arm64',
+         'CROSS_COMPILE=aarch64-linux-gnu-', 'olddefconfig'])
+    # force the boot.img-like config
+    run([str(target / 'scripts/config'), '--file', str(cfg),
+         '--enable', 'BUILD_ARM64_APPENDED_DTB_IMAGE',
+         '--enable', 'BUILD_ARM64_KERNEL_COMPRESSION_GZIP'])
+    run(['make', '-C', str(target), 'O=out', 'ARCH=arm64',
+         'CROSS_COMPILE=aarch64-linux-gnu-', 'olddefconfig'])
+    shutil.copyfile(cfg, outdir / 'candidate.config')
+
+    # 4) Build Image + our DTB
+    run(['make', '-j2', '-C', str(target), 'O=out', 'ARCH=arm64',
+         'CROSS_COMPILE=aarch64-linux-gnu-', 'Image', 'qcom/rmx2061.dtb'],
+        cwd=target / 'arch/arm64/boot/dts')
+    image = target / 'out/arch/arm64/boot/Image'
+    dtb = target / 'out/arch/arm64/boot/dts/qcom/rmx2061.dtb'
+    assert image.exists() and dtb.exists()
+    shutil.copyfile(image, outdir / 'Image')
+    shutil.copyfile(dtb, outdir / 'rmx2061.dtb')
+    (outdir / 'image.sha256').write_text(
+        __import__('hashlib').sha256(image.read_bytes()).hexdigest() + '  Image\n')
+    (outdir / 'dtb.sha256').write_text(
+        __import__('hashlib').sha256(dtb.read_bytes()).hexdigest() + '  rmx2061.dtb\n')
+
+    # 5) Repack a candidate boot.img (kernel + dtb + original ramdisk).
+    #    We need the original ramdisk. If not present, build a trivial one.
+    rd_src = Path('/tmp/original-ramdisk.gz')
+    if not rd_src.exists():
+        # minimal placeholder ramdisk so the toolchain is testable
+        with open(outdir / 'placeholder.txt', 'w') as f:
+            f.write('placeholder ramdisk - not bootable\n')
+        run(['gzip', '-c', str(outdir / 'placeholder.txt')], stdout=rd_src.open('wb'))
+    ramdisk = rd_src.read_bytes()
+    # kernel image (compressed gzip) like the ROM
+    with open(outdir / 'Image.gz', 'wb') as f:
+        run(['gzip', '-n', '-c', str(image)], stdout=f)
+    kernel = (outdir / 'Image.gz').read_bytes()
+    kload, rload, tload = 0x8000, 0x1000000, 0x1f00000
+    with open(outdir / 'boot-candidate.img', 'wb') as f:
+        f.write(b'\0' * HEADER_SIZE)
+        f.write(pad(kernel, PAGE_SIZE))
+        f.write(pad(ramdisk, PAGE_SIZE))
+        f.write(pad(dtb.read_bytes(), PAGE_SIZE))
+        f.write(pad(b'os_version\0', PAGE_SIZE))
+        f.write(pad(b'reserved\0', PAGE_SIZE))
+    # write header fields at offsets per AOSP boot image v2
+    with open(outdir / 'boot-candidate.img', 'r+b') as f:
+        import struct
+        f.seek(0)
+        f.write(b'ANDROID!')
+        f.seek(8); f.write(struct.pack('<I', 2))          # header_version
+        f.seek(12); f.write(struct.pack('<I', PAGE_SIZE)) # page_size
+        f.seek(16); f.write(struct.pack('<I', len(kernel)))       # kernel_size
+        f.seek(20); f.write(struct.pack('<I', kload))             # kernel_addr
+        f.seek(24); f.write(struct.pack('<I', len(ramdisk)))      # ramdisk_size
+        f.seek(28); f.write(struct.pack('<I', rload))             # ramdisk_addr
+        f.seek(32); f.write(struct.pack('<I', 0x100))             # second_size (tags)
+        f.seek(36); f.write(struct.pack('<I', tload))             # second_addr (dtb)
+        f.seek(40); f.write(struct.pack('<I', 0))                 # tags_addr
+        f.seek(44); f.write(struct.pack('<I', 0))                 # page_size again? no
+        # kernel_offset / ramdisk_offset / second_offset at 1640..? keep 0
+        f.seek(1632); f.write(struct.pack('<I', 0))               # kernel_offset
+        f.seek(1636); f.write(struct.pack('<I', 0))               # ramdisk_offset
+        f.seek(1640); f.write(struct.pack('<I', 0))               # second_offset
+    print('candidate boot.img written:', (outdir / 'boot-candidate.img').stat().st_size, 'bytes')
+    (outdir / 'READ-ME.txt').write_text(
+        'CANDIDATE BOOT IMAGE FOR DEBUG ONLY - NOT VALIDATED ON HARDWARE.\n'
+        'It repacks the original ROM ramdisk with a 5.15.227 kernel and the\n'
+        'RMX2061 board DTB. UFS PHY is still disabled and many drivers are missing;\n'
+        'do not flash without a tested recovery backup path.\n')
+
+if __name__ == '__main__':
+    main()

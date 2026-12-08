@@ -11,6 +11,7 @@ on:
       - .github/scripts/muse-config-gap.py
       - .github/scripts/muse-sm7125-probe.sh
       - .github/scripts/muse-rmx2061-board-check.sh
+      - .github/scripts/muse-build-boot-candidate.py
       - .github/scripts/tests/**
       - drivers/soc/qcom/llcc-atoll.c
       - porting/rmx2061/**
@@ -231,6 +232,43 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: NOT-FLASHABLE-rmx2061-board-${{ github.run_id }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 14
+
+  boot-candidate:
+    name: Build RMX2061 boot candidate - NOT validated, do not flash
+    needs: [rom-inspector-tests, sm7125-source-probe]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout port tooling and backports
+        uses: actions/checkout@v4
+        with:
+          path: port-kit
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts
+            porting/rmx2061
+      - name: Checkout exact Linux 5.15.227
+        uses: actions/checkout@v4
+        with:
+          repository: gregkh/linux
+          ref: 9bdc23a21e3dd189f7352bc41f3c7f225a21ec07
+          fetch-depth: 1
+          persist-credentials: false
+          path: upstream
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential gcc-aarch64-linux-gnu bc bison flex libssl-dev libelf-dev device-tree-compiler
+      - name: Build boot candidate
+        run: python3 port-kit/.github/scripts/muse-build-boot-candidate.py upstream port-kit evidence
+      - name: Upload boot candidate evidence (NOT for flashing)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOT-FLASHABLE-boot-candidate-${{ github.run_id }}
           path: evidence/
           if-no-files-found: warn
           retention-days: 14
