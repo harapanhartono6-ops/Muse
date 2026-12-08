@@ -47,6 +47,43 @@ Android 17 pada userspace tidak mengubah kernel perangkat menjadi GKI 5.15.
 `Makefile` baru, `uname` yang diganti, atau hasil build ARM64 generik tidak
 menyediakan driver dan ABI vendor yang diperlukan RMX2061.
 
+## Hasil GitHub Actions yang sudah diverifikasi
+
+[Run 47994176805](https://github.com/harapanhartono6-ops/Muse/actions/runs/47994176805)
+berhasil pada commit `0a756adde74a7db6bf379aebc4b8393b39d4b425`:
+
+- **19 pengujian** auditor berhasil.
+- Audit ROM berhasil: **28.808.563 byte** lewat **29 permintaan HTTPS range**.
+  Config yang dihasilkan sama persis dengan ekstraksi boot asli secara terpisah.
+- Inventaris source berhasil.
+- Config asli diselesaikan dengan `olddefconfig` pada source upstream 5.15.227:
+  **565 setting aktif asli tidak muncul** dan **1 setting berubah**.
+- Build Image generik dilewati karena tidak diminta. Tidak ada kernel port yang
+  dikompilasi atau diuji boot dalam run ini.
+
+| Setting asli ROM | Hasil config upstream 5.15.227 |
+| --- | --- |
+| `CONFIG_ARCH_ATOLL=y` | Tidak muncul |
+| `CONFIG_QCOM_KGSL=y` | Tidak muncul |
+| `CONFIG_ION=y` | Tidak muncul |
+| `CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE=y` | Tidak muncul |
+| `CONFIG_ANDROID_BINDER_IPC=y` | Tetap `y` |
+| `CONFIG_SCSI_UFS_QCOM=y` | Tetap `y` |
+| `CONFIG_MODULES=y`, `CONFIG_MODVERSIONS=y` | Tetap `y` |
+
+Jumlah tersebut mencakup setting vendor, opsi lama, dan perubahan dependensi;
+bukan hitungan jumlah driver yang perlu ditulis. Simbol yang tidak muncul pada
+config hasil resolusi belum tentu tidak ada pada seluruh source Kconfig. Binder,
+UFS, dan module options yang tetap aktif tidak membuktikan kesamaan ABI dengan
+kernel 4.14 atau bahwa module/vendor binaries lama bisa dipakai di 5.15.
+
+Artefak run tersedia pada halaman Actions: `NOT-FLASHABLE-rom-evidence-47994176805`
+dan `NOT-FLASHABLE-config-gap-5.15.227-47994176805`. Retensi artefak 14 hari;
+workflow dapat dijalankan ulang selama mirror masih menyediakan isi yang sama.
+Run pertama gagal karena mirror menolak User-Agent bawaan Python; auditor kini
+mengidentifikasi diri sebagai `Muse-RMX2061-ROM-Audit/1.0` dan akses telah diuji
+berhasil dari lokal maupun runner GitHub.
+
 ## Cara menjalankan lewat GitHub Actions dari HP
 
 Buka tab **Actions**, pilih **Muse 5.15 Port Lab - NOT FLASHABLE**, lalu gunakan
