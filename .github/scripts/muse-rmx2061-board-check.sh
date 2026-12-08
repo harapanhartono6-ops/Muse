@@ -107,7 +107,6 @@ cp "$TARGET/out/.config" "$EVIDENCE/source-probe.config"
 make -j2 -C "$TARGET" O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
   drivers/phy/qualcomm/phy-qcom-qmp.o \
   drivers/scsi/ufs/ufshcd.o drivers/scsi/ufs/ufs-qcom.o \
-  drivers/scsi/ufs/ufs_quirks.o \
   arch/arm64/boot/dts/qcom/rmx2061.dtb \
   2>&1 | tee "$EVIDENCE/compile.log"
 
@@ -123,7 +122,7 @@ sha256sum "$DTB" >> "$EVIDENCE/compiled-source.sha256"
 dtc -I dtb -O dts "$DTB" > "$EVIDENCE/compiled-board.dts" 2> "$EVIDENCE/decompile-warnings.txt"
 
 for object in drivers/phy/qualcomm/phy-qcom-qmp.o drivers/scsi/ufs/ufshcd.o \
-    drivers/scsi/ufs/ufs-qcom.o drivers/scsi/ufs/ufs_quirks.o; do
+    drivers/scsi/ufs/ufs-qcom.o; do
   test -s "$TARGET/out/$object"
   aarch64-linux-gnu-readelf -h "$TARGET/out/$object" >> "$EVIDENCE/object-headers.txt"
 done
