@@ -7,8 +7,15 @@ on:
     paths:
       - .github/workflows/muse-port-lab.yml
       - .github/scripts/muse-port-audit.sh
+      - .github/scripts/muse-rom-audit.py
+      - .github/scripts/tests/**
   workflow_dispatch:
     inputs:
+      inspect_rom:
+        description: Inspect the supplied Infinity X ROM over HTTPS ranges (no flashable output)
+        type: boolean
+        required: false
+        default: true
       build_generic_baseline:
         description: Also build generic 5.15.227 - NOT an RMX2061 port
         type: boolean
@@ -23,6 +30,124 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  rom-inspector-tests:
+    name: Validate ROM inspector without network
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Test range protocol, bounds, boot parsing and ROM checksums
+        run: python3 -m unittest discover -s .github/scripts/tests -v
+
+  rom-evidence:
+    name: Inspect Infinity X RMX2061 boot and original kernel config
+    needs: rom-inspector-tests
+    if: ${{ github.event_name == 'push' || inputs.inspect_rom }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Read selected ZIP members with a 48 MiB network budget
+        run: python3 .github/scripts/muse-rom-audit.py
+      - name: Upload original ROM evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOT-FLASHABLE-rom-evidence-${{ github.run_id }}
+          path: out/rom-audit/
+          if-no-files-found: warn
+          retention-days: 14
+
+  upstream-config-gap:
+    name: Compare original ROM config with exact 5.15.227 - no kernel build
+    needs: rom-evidence
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout the actual target kernel source
+        uses: actions/checkout@v4
+        with:
+          repository: gregkh/linux
+          ref: 9bdc23a21e3dd189f7352bc41f3c7f225a21ec07
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Download original ROM configuration
+        uses: actions/download-artifact@v4
+        with:
+          name: NOT-FLASHABLE-rom-evidence-${{ github.run_id }}
+          path: rom-evidence
+      - name: Install Kconfig prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential gcc-aarch64-linux-gnu bc bison flex
+      - name: Resolve ROM configuration on 5.15.227 and report lost settings
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 9bdc23a21e3dd189f7352bc41f3c7f225a21ec07
+          test "$(make -s kernelversion)" = 5.15.227
+          mkdir -p out evidence
+          git rev-parse HEAD > evidence/target-source-commit.txt
+          cp rom-evidence/rom-kernel.config evidence/original-rom.config
+          cp rom-evidence/rom-kernel.config out/.config
+          make O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig \
+            2>&1 | tee evidence/configure.log
+          cp out/.config evidence/upstream-resolved.config
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          def config(path):
+              result = {}
+              for line in Path(path).read_text().splitlines():
+                  if line.startswith('CONFIG_') and '=' in line:
+                      key, value = line.split('=', 1)
+                      result[key] = value
+                  elif line.startswith('# CONFIG_') and line.endswith(' is not set'):
+                      result[line[2:-11]] = 'n'
+              return result
+
+          before = config('evidence/original-rom.config')
+          after = config('evidence/upstream-resolved.config')
+          requested = {k: v for k, v in before.items() if v != 'n'}
+          missing = {k: v for k, v in requested.items() if k not in after}
+          changed = {k: {'rom': v, 'target': after[k]} for k, v in requested.items()
+                     if k in after and after[k] != v}
+          critical = {k: {'rom': before.get(k), 'target': after.get(k)} for k in (
+              'CONFIG_ARCH_ATOLL', 'CONFIG_QCOM_KGSL', 'CONFIG_ION',
+              'CONFIG_ANDROID_BINDER_IPC', 'CONFIG_MODULES', 'CONFIG_MODVERSIONS',
+              'CONFIG_SCSI_UFS_QCOM', 'CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE')}
+          report = {'target': '5.15.227', 'missing_settings': missing,
+                    'changed_settings': changed, 'selected_hardware_settings': critical,
+                    'scope': 'Kconfig resolution only; not a port, driver test or boot test.'}
+          Path('evidence/config-gap.json').write_text(json.dumps(report, indent=2) + '\n')
+          Path('evidence/READ-ME.txt').write_text(
+              'NOT A DEVICE PORT. These configs are evidence, not a build prescription.\n'
+              'olddefconfig discards unknown symbols and resolves dependencies automatically.\n'
+              'A retained symbol does not prove driver, device-tree or vendor ABI compatibility.\n')
+          print(json.dumps(critical, indent=2))
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              summary.write('## ROM config compared with Linux 5.15.227\n\n')
+              summary.write(f'{len(missing)} original settings absent; '
+                            f'{len(changed)} settings changed during Kconfig resolution.\n\n')
+              summary.write('**A successful configuration check is not an RMX2061 port.**\n')
+          PY
+      - name: Upload target configuration evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOT-FLASHABLE-config-gap-5.15.227-${{ github.run_id }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 14
+
   audit:
     name: Inventory current device tree - no source changes
     runs-on: ubuntu-22.04

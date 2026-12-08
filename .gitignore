@@ -76,6 +76,7 @@ modules.builtin
 !.gitignore
 !.mailmap
 !.cocciconfig
+!.github/
 
 #
 # Generated include files
@@ -127,6 +128,7 @@ kernel/configs/android-*.cfg
 
 
 # BakaSU integration artifacts
+__pycache__/
 KernelSU/
 drivers/kernelsu
 drivers/KernelSU

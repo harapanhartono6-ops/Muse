@@ -1,0 +1,134 @@
+# Port Linux 5.15.227 untuk RMX2061: status dan bukti
+
+**Status: tahap pemeriksaan kompatibilitas. Kernel RMX2061 5.15.227 belum
+terimplementasi, belum dibangun, dan belum diuji boot. Tidak ada paket flashable
+untuk port ini.** Branch `port/rmx2061-5.15` masih berisi source perangkat 4.14
+beserta alat penelitian port; nama branch tidak menyatakan versi source-nya.
+
+## Temuan dari source dan ROM
+
+Audit menggunakan sumber berikut:
+
+- Source perangkat: `Muse-Kernel` commit
+  `599deec45a1bde19f794dd2ddc0f8a58712838da`; versi di `Makefile` **4.14.357**.
+- ROM yang diberikan pengguna:
+  [Project Infinity X 4.2 RMX2061, 19 November 2026](https://mirror.tejas101k.workers.dev/0:/Project_Infinity-X-4.2-RMX2061-19.11.2026-GAPPS-OFFICIAL.zip).
+  Nama file berasal dari pengguna; hasil inspeksi dicatat terpisah sebagai bukti.
+- Target upstream: [Linux v5.15.227](https://github.com/gregkh/linux/tree/v5.15.227),
+  commit `9bdc23a21e3dd189f7352bc41f3c7f225a21ec07`.
+  Tag teranotasi `177256550d7e52179dfd0618227cf5d8c1b9d5b4` menunjuk commit
+  tersebut. Workflow memeriksa commit dan `make kernelversion`.
+
+Hasil pemeriksaan `boot.img` asli ROM:
+
+| Bagian | Nilai yang terbaca |
+| --- | --- |
+| Ukuran ZIP | 2.476.460.729 byte |
+| Ukuran `boot.img` | 67.108.864 byte |
+| Kernel | `4.14.357-HyperFusionX-Zenith-KSUN` |
+| Boot header / page size | v2 / 4096 byte |
+| Kompresi kernel | gzip |
+| Konfigurasi tertanam | Tersedia, 170.769 byte |
+| GPU / buffer allocator | `CONFIG_QCOM_KGSL=y`, `CONFIG_ION=y` |
+| Platform | `CONFIG_ARCH_ATOLL=y` |
+| Module ABI | `CONFIG_MODULES=y`, `CONFIG_MODVERSIONS=y` |
+| Binder | IPC dan binderfs aktif; `binder,hwbinder,vndbinder` |
+| DTB pada boot v2 | Empat blob; ada ATOLL-AB (`qcom,msm-id = <443 0>`) dan SDMMAGPIE |
+| SHA-256 boot asli | `6163e69a2ffd42dcc0e47c54abb009390c77de42c51db1124fbfe15706e98196` |
+
+Checksum di atas dihitung dari mirror pengguna; bukan tanda tangan atau checksum
+resmi yang diterbitkan pembuat ROM. ZIP CRC dan checksum ini membantu mendeteksi
+perubahan isi saat inspeksi diulang, tetapi tidak membuktikan keaslian penerbit.
+Konfigurasi ROM juga belum tentu sama dengan kernel yang saat ini terpasang di HP.
+Kumpulan DTB dalam image tidak mengungkap DTB/panel mana yang dipilih bootloader
+pada unit pengguna.
+
+Android 17 pada userspace tidak mengubah kernel perangkat menjadi GKI 5.15.
+`Makefile` baru, `uname` yang diganti, atau hasil build ARM64 generik tidak
+menyediakan driver dan ABI vendor yang diperlukan RMX2061.
+
+## Cara menjalankan lewat GitHub Actions dari HP
+
+Buka tab **Actions**, pilih **Muse 5.15 Port Lab - NOT FLASHABLE**, lalu gunakan
+branch `port/rmx2061-5.15` jika pilihan **Run workflow** tersedia. GitHub dapat
+menyembunyikan tombol manual untuk workflow yang hanya berada di branch selain
+default; push perubahan pada file workflow/script di branch eksperimen juga
+memicu pemeriksaan tanpa perlu mengubah branch default.
+
+Workflow terdiri dari:
+
+1. **Test auditor ROM** tanpa akses jaringan. Menguji protokol range, batas ukuran,
+   boot header, gzip, DTB, checksum, dan penolakan metadata perangkat lain.
+2. **Inventaris source** 4.14 dan ketergantungan vendor yang ada.
+3. **Audit ROM**: membaca central directory ZIP serta anggota yang dipilih melalui
+   HTTPS range. Batas unduhan 48 MiB; gagal jika server mengembalikan file penuh.
+   Memeriksa identitas `RMX2061` dan checksum boot yang telah dicatat.
+4. **Perbandingan config**: checkout source 5.15.227 yang dipin, menjalankan
+   `olddefconfig` dengan config asli ROM, lalu mencatat setting yang hilang atau
+   berubah. Ini kompilasi alat konfigurasi host, bukan build kernel perangkat.
+5. **Build upstream generik**, opsional dan default **off**. Jika diminta, hasilnya
+   diberi nama `GENERIC-NOT-FOR-RMX2061.Image`. Tidak dipaketkan untuk flash.
+
+Opsi `inspect_rom` berlaku untuk pemicu manual; push script/workflow menjalankan
+audit ROM dan perbandingan config secara otomatis. Pemeriksaan config bergantung
+pada audit ROM yang berhasil dan keberadaan config tertanam.
+
+Artefak pemeriksaan memuat `rom-evidence.json`, config asli ROM, daftar file ZIP,
+metadata OTA, hash image, detail board/driver compatible, config hasil resolusi,
+dan `config-gap.json`. **Raw `boot.img`, `dtbo.img`, dan image partisi lain tidak
+disimpan oleh auditor.** Hanya build generik opsional yang mengunggah Image baru.
+
+`olddefconfig` membuang simbol yang tidak dikenal dan dapat mematikan opsi karena
+dependensinya berbeda. Simbol yang bertahan juga belum membuktikan kompatibilitas
+driver. Jangan memakai config hasil resolusi sebagai resep build RMX2061.
+
+## Pekerjaan kernel yang masih diperlukan
+
+| Tahap | Hasil yang harus dibuktikan |
+| --- | --- |
+| Pilih basis port | Source 5.15 nyata, commit dipin, jalur Android/Qualcomm yang jelas; dukungan SM7125 harus diverifikasi |
+| Boot minimum | CPU/SMP, interrupt/timer, clock/reset, pinctrl, regulator, SMMU/interconnect, RAM dan UFS; log earlycon/pstore dari perangkat |
+| Board RMX2061 | Binding dan DTB/DTBO yang sesuai API driver baru, reserved memory, panel/touch dan variasi board yang tepat |
+| Hardware Android | KGSL/ION atau pengganti yang juga cocok dengan userspace; display, Wi-Fi/BT, modem/remoteproc, audio, kamera, sensor, charger dan thermal |
+| Integrasi ROM | ABI/ioctl vendor, module ABI/signing, init/fstab, enkripsi storage, SELinux dan VINTF |
+| Validasi perangkat | Boot, storage terenkripsi, jaringan, suspend/resume, pengisian daya dan kestabilan dengan metode pemulihan yang telah diuji |
+
+Vanilla upstream 5.15.227 belum menyediakan board RMX2061 pada daftar build DTB
+Qualcomm yang diperiksa. Memakai kernel generik atau menyalin DTB 4.14 saja tidak
+memenuhi tahapan tersebut. Android Common Kernel 5.15 dapat dipertimbangkan sebagai
+basis Android, tetapi juga tidak otomatis menyediakan driver SM7125/RMX2061.
+Tidak ada donor 5.15 siap boot untuk RMX2061 yang sudah diverifikasi dalam audit ini.
+
+Lokasi penting pada source perangkat sekarang:
+
+- `arch/arm64/configs/atoll_defconfig` dan
+  `arch/arm64/boot/dts/{19771,19721,206B1,20711}`.
+  Board yang benar harus ditelusuri dari data runtime, bukan hanya nama folder.
+- `drivers/gpu/msm` untuk KGSL dan `drivers/gpu/drm/msm` untuk display.
+- `drivers/staging/qcacld-3.0` dan `drivers/staging/qca-wifi-host-cmn` untuk Wi-Fi.
+- `drivers/media/platform/msm` untuk beberapa implementasi kamera/video dan
+  `techpack/audio` untuk audio.
+
+Ketiadaan `techpack/display` atau `techpack/camera` pada inventaris lama tidak
+berarti driver display/kamera tidak ada; source ini menaruhnya di lokasi lain.
+
+## Data HP yang masih dibutuhkan sebelum uji boot
+
+Kumpulkan dari terminal Android, tanpa menulis partisi:
+
+```sh
+uname -a
+getprop ro.product.device
+getprop ro.build.fingerprint
+getprop ro.boot.slot_suffix
+getprop ro.boot.bootloader
+getprop ro.boot.verifiedbootstate
+getprop ro.boot.vbmeta.device_state
+```
+
+Perlu diketahui juga apakah perangkat sudah root, recovery yang dipakai, apakah
+recovery dapat diakses dan melakukan restore tanpa PC, serta ketersediaan backup
+boot asli. Belum ada instruksi flash untuk port ini; uji boot baru dapat dirancang
+setelah ada implementasi dan jalur pemulihan yang bisa dipakai pengguna.
+
+Referensi format image: [AOSP boot image header](https://source.android.com/docs/core/architecture/bootloader/boot-image-header).
