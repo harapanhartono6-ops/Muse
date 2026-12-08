@@ -39,13 +39,40 @@ Hasil pemeriksaan `boot.img` asli ROM:
 Checksum di atas dihitung dari mirror pengguna; bukan tanda tangan atau checksum
 resmi yang diterbitkan pembuat ROM. ZIP CRC dan checksum ini membantu mendeteksi
 perubahan isi saat inspeksi diulang, tetapi tidak membuktikan keaslian penerbit.
-Konfigurasi ROM juga belum tentu sama dengan kernel yang saat ini terpasang di HP.
+Config dari arsip ROM belum membuktikan config kernel Muse yang kini berjalan di
+HP; data runtime pengguna dicatat terpisah di bawah.
 Kumpulan DTB dalam image tidak mengungkap DTB/panel mana yang dipilih bootloader
 pada unit pengguna.
 
 Android 17 pada userspace tidak mengubah kernel perangkat menjadi GKI 5.15.
 `Makefile` baru, `uname` yang diganti, atau hasil build ARM64 generik tidak
 menyediakan driver dan ABI vendor yang diperlukan RMX2061.
+
+## Data runtime dari HP pengguna
+
+Pengguna melaporkan hasil perintah langsung dari terminal Android:
+
+```text
+uname -a:
+Linux localhost 4.14.357-Muse-meta- #1 SMP PREEMPT Sat Nov 21 08:59:56 UTC 2026 aarch64 Android
+
+getprop ro.product.device:
+RMX2061
+
+getprop ro.boot.slot_suffix:
+(kosong)
+```
+
+Kernel yang berjalan adalah **Muse 4.14.357**, berbeda dari kernel HyperFusionX
+dalam boot bawaan arsip ROM. Commit source dan config persis untuk build Muse
+terpasang belum diketahui dari output ini. Angka hasil perbandingan config pada
+bagian berikut tetap berasal dari boot HyperFusionX dalam arsip ROM.
+
+Properti `ro.boot.slot_suffix` kosong belum cukup untuk menyimpulkan skema partisi
+A-only atau menentukan nama partisi boot. Status root, recovery, dan kemampuan
+restore tanpa PC juga belum diberikan. Konfirmasi tambahan dapat menggunakan
+`getprop ro.build.ab_update` dan `su -c id`; perintah terakhir hanya memeriksa
+akses root, tidak menulis partisi.
 
 ## Hasil GitHub Actions yang sudah diverifikasi
 
@@ -154,14 +181,15 @@ berarti driver display/kamera tidak ada; source ini menaruhnya di lokasi lain.
 Kumpulkan dari terminal Android, tanpa menulis partisi:
 
 ```sh
-uname -a
-getprop ro.product.device
 getprop ro.build.fingerprint
-getprop ro.boot.slot_suffix
+getprop ro.build.ab_update
 getprop ro.boot.bootloader
 getprop ro.boot.verifiedbootstate
 getprop ro.boot.vbmeta.device_state
 ```
+
+Output `uname -a`, identitas perangkat, dan slot suffix sudah dilaporkan pada
+bagian data runtime; tidak perlu dikumpulkan ulang kecuali kernel/ROM berubah.
 
 Perlu diketahui juga apakah perangkat sudah root, recovery yang dipakai, apakah
 recovery dapat diakses dan melakukan restore tanpa PC, serta ketersediaan backup
