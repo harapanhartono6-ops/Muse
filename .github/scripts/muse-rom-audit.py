@@ -54,7 +54,8 @@ class RangeFile(io.RawIOBase):
             raise ValueError("HTTP range download budget exceeded")
         request = urllib.request.Request(
             self.url,
-            headers={"Range": f"bytes={start}-{end}", "Accept-Encoding": "identity"},
+            headers={"Range": f"bytes={start}-{end}", "Accept-Encoding": "identity",
+                     "User-Agent": "Muse-RMX2061-ROM-Audit/1.0"},
         )
         with urllib.request.urlopen(request, timeout=60) as response:
             if response.status != 206:

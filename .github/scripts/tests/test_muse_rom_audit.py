@@ -97,6 +97,26 @@ class RangeTests(unittest.TestCase):
                 remote.seek(100)
                 self.assertEqual(remote.read(10), b"")
 
+    def test_requests_identify_the_auditor(self):
+        with patch.object(audit.urllib.request, "urlopen", side_effect=range_server(b"abc")) as opened:
+            remote = audit.RangeFile("https://example.test/rom.zip")
+            remote.read(1)
+            for call in opened.call_args_list:
+                request = call.args[0]
+                self.assertEqual(request.get_header("User-agent"), "Muse-RMX2061-ROM-Audit/1.0")
+
+    def test_cross_block_reads_and_cache_reuse(self):
+        with patch.object(audit.RangeFile, "BLOCK_SIZE", 4):
+            with patch.object(audit.urllib.request, "urlopen", side_effect=range_server(b"0123456789")):
+                remote = audit.RangeFile("https://example.test/rom.zip")
+                self.assertEqual(remote.read(6), b"012345")
+                remote.seek(5)
+                self.assertEqual(remote.read(3), b"567")
+                self.assertEqual(remote.requests, 3)
+                self.assertEqual(remote.read(2), b"89")
+                self.assertEqual(remote.downloaded, 11)
+                self.assertEqual(remote.requests, 4)
+
     def test_full_download_response_is_rejected_before_reading(self):
         response = Response(b"A large body", status=200)
         with patch.object(audit.urllib.request, "urlopen", return_value=response):
