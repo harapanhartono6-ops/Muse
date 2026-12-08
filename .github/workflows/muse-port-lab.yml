@@ -10,6 +10,7 @@ on:
       - .github/scripts/muse-rom-audit.py
       - .github/scripts/muse-config-gap.py
       - .github/scripts/muse-sm7125-probe.sh
+      - .github/scripts/muse-rmx2061-board-check.sh
       - .github/scripts/tests/**
       - drivers/soc/qcom/llcc-atoll.c
       - porting/rmx2061/**
@@ -191,6 +192,45 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: NOT-FLASHABLE-sm7125-source-probe-${{ github.run_id }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 14
+
+  rmx2061-board-check:
+    name: Compile RMX2061 board DTS and UFS objects - no phone image
+    needs: [rom-inspector-tests, sm7125-source-probe]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout port tooling and attributed upstream backport
+        uses: actions/checkout@v4
+        with:
+          path: port-kit
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts
+            porting/rmx2061
+      - name: Checkout exact Linux 5.15.227
+        uses: actions/checkout@v4
+        with:
+          repository: gregkh/linux
+          ref: 9bdc23a21e3dd189f7352bc41f3c7f225a21ec07
+          fetch-depth: 1
+          persist-credentials: false
+          path: upstream
+      - name: Install ARM64 and device-tree build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential gcc-aarch64-linux-gnu bc bison flex \
+            libssl-dev libelf-dev device-tree-compiler
+      - name: Validate board DTS and compile UFS objects
+        shell: bash
+        run: bash port-kit/.github/scripts/muse-rmx2061-board-check.sh upstream port-kit evidence
+      - name: Upload board validation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOT-FLASHABLE-rmx2061-board-${{ github.run_id }}
           path: evidence/
           if-no-files-found: warn
           retention-days: 14
