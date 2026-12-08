@@ -107,7 +107,7 @@ cp "$TARGET/out/.config" "$EVIDENCE/source-probe.config"
 make -j2 -C "$TARGET" O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
   drivers/phy/qualcomm/phy-qcom-qmp.o \
   drivers/scsi/ufs/ufshcd.o drivers/scsi/ufs/ufs-qcom.o \
-  arch/arm64/boot/dts/qcom/rmx2061.dtb \
+  qcom/rmx2061.dtb \
   2>&1 | tee "$EVIDENCE/compile.log"
 
 DTB="$TARGET/out/arch/arm64/boot/dts/qcom/rmx2061.dtb"
