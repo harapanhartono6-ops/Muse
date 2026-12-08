@@ -116,7 +116,7 @@ static const struct qmp_phy_cfg sm7150_ufsphy_cfg = {
 """
 ctext = cfile.read_text()
 assert 'sm7150_ufsphy_cfg' not in ctext
-anchor = 'static const struct qmp_phy_init_tbl msm8998_usb3_serdes_tbl[]'
+anchor = 'static const struct qmp_phy_cfg sdm845_ufsphy_cfg = {'
 assert ctext.count(anchor) == 1
 ctext = ctext.replace(anchor, tables + '\n' + anchor, 1)
 entry = '\n\t\t.compatible = "qcom,sdm845-qmp-ufs-phy",\n\t\t.data = &sdm845_ufsphy_cfg,'
