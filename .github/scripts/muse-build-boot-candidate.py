@@ -23,7 +23,8 @@ PAGE_SIZE = 4096
 
 def run(cmd, **kw):
     print('+', ' '.join(map(str, cmd)))
-    return subprocess.run(cmd, check=True, **kw)
+    kw.setdefault('check', True)
+    return subprocess.run(cmd, **kw)
 
 def pad(data: bytes, size: int) -> bytes:
     return data + b'\0' * (size - len(data) % size)
