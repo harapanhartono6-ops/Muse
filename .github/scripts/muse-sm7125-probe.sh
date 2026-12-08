@@ -16,6 +16,7 @@ PATCH="$PORT_KIT/porting/rmx2061/upstream-backports/0001-arm64-dts-qcom-add-sm71
 printf '%s\n' \
   'SOURCE PROBE ONLY. NOT AN RMX2061 KERNEL BUILD OR BOOT TEST.' \
   'The DTS contains SoC data, not an RMX2061 board or validated memory layout.' \
+  'Reserved-memory placeholders in the test DTS come from sc7180-idp and are not RMX2061 values.' \
   'Only selected driver objects and a disposable SoC DTB are compiled.' \
   'A matching LLCC table does not establish register, binding or client ABI compatibility.' \
   > "$EVIDENCE/READ-ME.txt"
@@ -80,10 +81,53 @@ cat > "$TARGET/arch/arm64/boot/dts/qcom/sm7125-soc-compile-test.dts" <<'DTS'
 /dts-v1/;
 #include "sm7125.dtsi"
 
+/*
+ * Placeholders only. sc7180.dtsi references these reserved-memory labels,
+ * which real boards define. The addresses below are copied from the upstream
+ * sc7180-idp board to make this SoC-only compile test resolve; they are NOT
+ * RMX2061 memory reservations and must never be used for this phone.
+ */
 / {
 	model = "SM7125 SoC compile test - no device board";
 	compatible = "qcom,sm7125";
+
+	reserved-memory {
+		atf_placeholder: memory@80b00000 {
+			reg = <0x0 0x80b00000 0x0 0x100000>;
+			no-map;
+		};
+
+		mpss_placeholder: memory@86000000 {
+			reg = <0x0 0x86000000 0x0 0x8c00000>;
+			no-map;
+		};
+
+		camera_placeholder: memory@8ec00000 {
+			reg = <0x0 0x8ec00000 0x0 0x500000>;
+			no-map;
+		};
+
+		venus_placeholder: memory@8f600000 {
+			reg = <0x0 0x8f600000 0x0 0x500000>;
+			no-map;
+		};
+
+		wlan_placeholder: memory@94100000 {
+			reg = <0x0 0x94100000 0x0 0x200000>;
+			no-map;
+		};
+
+		mba_placeholder: memory@94400000 {
+			reg = <0x0 0x94400000 0x0 0x200000>;
+			no-map;
+		};
+	};
 };
+
+/* Bind the SoC's phandles to the placeholders above. */
+&remoteproc_mpss { memory-region = <&mpss_placeholder>; };
+&venus { memory-region = <&venus_placeholder>; };
+&wifi { memory-region = <&wlan_placeholder>; };
 DTS
 cp "$TARGET/arch/arm64/boot/dts/qcom/sm7125.dtsi" "$EVIDENCE/backported-sm7125.dtsi"
 cp "$TARGET/arch/arm64/boot/dts/qcom/sm7125-soc-compile-test.dts" "$EVIDENCE/compile-test.dts"
