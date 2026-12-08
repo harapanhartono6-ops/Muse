@@ -36,6 +36,7 @@ def main():
     kit = Path(sys.argv[2]).resolve()
     outdir = Path(sys.argv[3]).resolve()
     outdir.mkdir(parents=True, exist_ok=True)
+    outdir = outdir.resolve()
 
     # 1) Verify source identity
     assert run(['git', '-C', str(target), 'rev-parse', 'HEAD'],
