@@ -127,9 +127,11 @@ def main():
     rd_src = Path(os.environ.get('ORIGINAL_RAMDISK', ''))
     if not rd_src.exists():
         # minimal placeholder ramdisk so the toolchain is testable
-        with open(outdir / 'placeholder.txt', 'w') as f:
+        import tempfile
+        ph = outdir / ('placeholder-%d.txt' % os.getpid())
+        with open(ph, 'w') as f:
             f.write('placeholder ramdisk - not bootable\n')
-        rd_src = outdir / 'placeholder-ramdisk.gz'
+        rd_src = outdir / ('placeholder-ramdisk-%d.gz' % os.getpid())
         run(['gzip', '-c', str(outdir / 'placeholder.txt')], stdout=rd_src.open('wb'))
     ramdisk = rd_src.read_bytes()
     # kernel image (compressed gzip) like the ROM
