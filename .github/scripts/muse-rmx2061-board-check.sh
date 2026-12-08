@@ -227,9 +227,9 @@ test -s "$DTB"
 test "$(fdtget -t s "$DTB" / compatible | cut -d' ' -f1)" = "realme,rmx2061"
 test "$(fdtget -t u "$DTB" / qcom,msm-id | tr -d ' ')" = "4430"
 test "$(fdtget -t u "$DTB" / qcom,board-id | tr -d ' ')" = "340"
-# The DTB must keep the UFS nodes disabled (nothing binds to them yet).
-test "$(fdtget -t s "$DTB" /soc@0/ufshc@1d84000 status)" = "disabled"
-test "$(fdtget -t s "$DTB" /soc@0/phy@1d87000 status)" = "disabled"
+# The UFS nodes are enabled for the first boot attempt.
+test "$(fdtget -t s "$DTB" /soc@0/ufshc@1d84000 status)" = "okay"
+test "$(fdtget -t s "$DTB" /soc@0/phy@1d87000 status)" = "okay"
 sha256sum "$DTB" >> "$EVIDENCE/compiled-source.sha256"
 dtc -I dtb -O dts "$DTB" > "$EVIDENCE/compiled-board.dts" 2> "$EVIDENCE/decompile-warnings.txt"
 

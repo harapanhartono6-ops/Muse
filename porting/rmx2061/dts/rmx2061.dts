@@ -403,7 +403,7 @@
 		vcc-supply = <&vreg_l19a_2p9>;
 		vccq2-supply = <&vreg_l12a_1p8>;
 
-		status = "disabled";
+		status = "okay";
 	};
 
 	ufs_mem_phy: phy@1d87000 {
@@ -421,6 +421,6 @@
 		vdda-phy-supply = <&vreg_l4a_0p8>;
 		vdda-pll-supply = <&vreg_l3c_1p2>;
 
-		status = "disabled";
+		status = "okay";
 	};
 };
