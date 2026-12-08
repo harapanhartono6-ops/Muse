@@ -125,8 +125,8 @@ def main():
 
     # 5) Repack a candidate boot.img (kernel + dtb + ramdisk).
     #    Prefer the original ROM ramdisk when supplied (env ORIGINAL_RAMDISK).
-    rd_src = Path(os.environ.get('ORIGINAL_RAMDISK', ''))
-    if not rd_src.exists():
+    rd_src = Path(os.environ['ORIGINAL_RAMDISK']) if os.environ.get('ORIGINAL_RAMDISK') else None
+    if rd_src is None or not rd_src.exists():
         # minimal placeholder ramdisk so the toolchain is testable
         import tempfile
         ph = outdir / ('placeholder-%d.txt' % os.getpid())
