@@ -13,7 +13,6 @@ mkdir -p "$3"
 EVIDENCE="$(realpath "$3")"
 TARGET_COMMIT=9bdc23a21e3dd189f7352bc41f3c7f225a21ec07
 BACKPORT="$PORT_KIT/porting/rmx2061/upstream-backports/0001-arm64-dts-qcom-add-sm7125.patch"
-UFS_PHY_BACKPORT="$PORT_KIT/porting/rmx2061/upstream-backports/0002-phy-qcom-qmp-sm7150-ufs.patch"
 BOARD="$PORT_KIT/porting/rmx2061/dts/rmx2061.dts"
 
 printf '%s\n' \
@@ -137,8 +136,6 @@ git -C "$TARGET" apply "$BACKPORT"
 
 # Also apply the SM7150/SC7180 UFS PHY variant backport so the PHY node in the
 # board DTS can actually bind a driver on 5.15.
-git -C "$TARGET" apply --check "$UFS_PHY_BACKPORT"
-git -C "$TARGET" apply "$UFS_PHY_BACKPORT"
 
 # The board references reserved-memory labels that 5.15's sc7180.dtsi does not
 # define; upstream boards do the same. Verify the referenced labels exist.
