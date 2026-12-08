@@ -342,6 +342,22 @@ serta sumber daya perangkat yang sebenarnya.
 
 ## Pekerjaan kernel yang masih diperlukan
 
+### Backport UFS PHY SC7180/SM7150
+
+[Run 48099652175](https://github.com/harapanhartono6-ops/Muse/actions/runs/48099652175)
+berhasil untuk semua job, termasuk kompilasi backport UFS PHY:
+
+- Patch `porting/rmx2061/upstream-backports/0002-phy-qcom-qmp-sm7150-ufs.patch`
+  (atau generator di script) menambah `sm7150_ufsphy_cfg` ke 5.15 monolitik.
+- `phy-qcom-qmp.o`, `ufshcd.o`, `ufs-qcom.o` terkompilasi sebagai ELF64 AArch64 REL.
+- DTB board tetap memuat PHY dengan status `disabled` karena node-nya memang
+  belum diaktifkan; compatible sudah cocok dengan driver.
+- Patch ini hanya menambah varian PHY. Driver host UFS, regulator dan SMMU
+  adalah bagian terpisah yang belum diaktifkan.
+
+Backport ini dibuktikan kompilasi saja, bukan runtime. Masih diperlukan
+verifikasi pada perangkat bahwa PHY berhasil diinisialisasi dan UFS terdeteksi.
+
 | Tahap | Hasil yang harus dibuktikan |
 | --- | --- |
 | Pilih basis port | Source 5.15 nyata, commit dipin, jalur Android/Qualcomm yang jelas; dukungan SM7125 harus diverifikasi |
