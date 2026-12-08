@@ -61,6 +61,12 @@ RMX2061
 
 getprop ro.boot.slot_suffix:
 (kosong)
+
+su -c id:
+uid=0(root) gid=0(root) groups=0(root) context=u:r:ksu:s0
+
+getprop ro.build.ab_update:
+false
 ```
 
 Kernel yang berjalan adalah **Muse 4.14.357**, berbeda dari kernel HyperFusionX
@@ -68,11 +74,45 @@ dalam boot bawaan arsip ROM. Commit source dan config persis untuk build Muse
 terpasang belum diketahui dari output ini. Angka hasil perbandingan config pada
 bagian berikut tetap berasal dari boot HyperFusionX dalam arsip ROM.
 
-Properti `ro.boot.slot_suffix` kosong belum cukup untuk menyimpulkan skema partisi
-A-only atau menentukan nama partisi boot. Status root, recovery, dan kemampuan
-restore tanpa PC juga belum diberikan. Konfirmasi tambahan dapat menggunakan
-`getprop ro.build.ab_update` dan `su -c id`; perintah terakhir hanya memeriksa
-akses root, tidak menulis partisi.
+Akses root dari terminal telah dikonfirmasi, dengan konteks SELinux KernelSU
+`u:r:ksu:s0`. Properti `ro.build.ab_update=false`, bersama slot suffix kosong,
+menunjukkan ROM melaporkan konfigurasi non-A/B. Nama dan target partisi boot masih
+perlu dicatat dari symlink perangkat.
+
+Pengguna memakai **OrangeFox** dan dapat masuk recovery tanpa PC. Ini mengonfirmasi
+akses recovery; versi OrangeFox, keberadaan backup boot Muse yang sekarang, dan
+keberhasilan restore backup tersebut belum dikonfirmasi.
+
+## Ambil config dan identitas board dari kernel yang sedang berjalan
+
+Agar config HyperFusionX di arsip tidak disamakan dengan Muse yang aktif, tersedia
+[script pengumpul data](.github/scripts/muse-device-audit.sh). Dari terminal HP:
+
+```sh
+curl -fL 'https://raw.githubusercontent.com/harapanhartono6-ops/Muse/port/rmx2061-5.15/.github/scripts/muse-device-audit.sh' -o /sdcard/Download/muse-device-audit.sh
+```
+
+Setelah unduhan berhasil, jalankan:
+
+```sh
+su -c '/system/bin/sh /sdcard/Download/muse-device-audit.sh'
+```
+
+Script membuat folder baru `rmx2061-runtime.*` di Download dan menyimpan
+`evidence.tar` di dalamnya. Unggah arsip TAR itu di chat untuk dianalisis. Jika
+terminal belum mendapat akses penyimpanan, izinkan akses file/folder Download
+terlebih dahulu; script juga dapat diunduh dari tautan raw dengan browser.
+
+Script memeriksa bahwa perangkat melaporkan `RMX2061`. Ia mengumpulkan
+`/proc/config.gz` jika tersedia, properti board/SoC tertentu, nama perangkat input,
+dan hanya **target symlink** partisi boot/recovery/DTBO/vbmeta. Sumber dibaca tanpa
+membuka isi block device. Penulisan hanya ke folder sementara privat dan arsip
+baru di Download; tidak ada reboot, mount, flash atau pengiriman data ke jaringan.
+Jika `config.gz` tidak tersedia, laporan lain tetap disimpan.
+
+Script tidak mengambil dump semua properti, dmesg, atau serial perangkat. Build
+fingerprint serta ID jenis board tetap ada dalam arsip. Versi OrangeFox dan backup
+boot Muse saat ini masih perlu diketahui sebelum uji boot di tahap berikutnya.
 
 ## Hasil GitHub Actions yang sudah diverifikasi
 
@@ -182,18 +222,19 @@ Kumpulkan dari terminal Android, tanpa menulis partisi:
 
 ```sh
 getprop ro.build.fingerprint
-getprop ro.build.ab_update
 getprop ro.boot.bootloader
 getprop ro.boot.verifiedbootstate
 getprop ro.boot.vbmeta.device_state
 ```
 
-Output `uname -a`, identitas perangkat, dan slot suffix sudah dilaporkan pada
-bagian data runtime; tidak perlu dikumpulkan ulang kecuali kernel/ROM berubah.
+Output `uname -a`, identitas perangkat, slot suffix, status root, dan properti A/B
+sudah dilaporkan pada bagian data runtime; tidak perlu dikumpulkan ulang kecuali
+kernel/ROM berubah. Akses OrangeFox tanpa PC juga sudah dikonfirmasi.
 
-Perlu diketahui juga apakah perangkat sudah root, recovery yang dipakai, apakah
-recovery dapat diakses dan melakukan restore tanpa PC, serta ketersediaan backup
-boot asli. Belum ada instruksi flash untuk port ini; uji boot baru dapat dirancang
-setelah ada implementasi dan jalur pemulihan yang bisa dipakai pengguna.
+Data berikutnya adalah config Muse yang sedang berjalan, identitas board/SoC,
+dan nama partisi boot/recovery. Config dari boot HyperFusionX dalam ZIP ROM tidak
+menggantikan data tersebut. Versi OrangeFox, keberadaan backup boot Muse saat ini,
+dan kemampuan restore backup masih perlu dipastikan sebelum uji perangkat.
+Belum ada instruksi flash untuk port ini.
 
 Referensi format image: [AOSP boot image header](https://source.android.com/docs/core/architecture/bootloader/boot-image-header).
