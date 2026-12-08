@@ -309,6 +309,37 @@ tervalidasi. Panel JDI berada di `19721/dsi-panel-nt36672c-jdi-fhd-plus-video.dt
 touch di `19721/atoll-idp.dtsi` dan
 `drivers/input/touchscreen/oppo_touchscreen/Novatek/NT36672C_noflash`.
 
+## DTS board RMX2061 mulai disusun dan dikompilasi
+
+[porting/rmx2061/dts/rmx2061.dts](porting/rmx2061/dts/rmx2061.dts) memulai
+deskripsi board RMX2061 di atas basis SM7125 + PM6150/PM6150L, dengan nilai dari
+source vendor 4.14 dan bukti runtime:
+
+- Identitas: `model` Realme 6 Pro, `compatible` `realme,rmx2061`, `qcom,atoll-ab-idp`,
+  `qcom,sm7125`; `qcom,msm-id = <443 0>` dan `qcom,board-id = <34 0>`.
+- Reserved memory dari `19721/atoll.dtsi` (hyp, xbl/aop, smem, TZ, modem, kamera,
+  NPU, video, CDSP, ADSP, WLAN, IPA, kontinu splash, qseecom, CDSP-sec, ramoops).
+- Regulator PM6150/PM6150L dari referensi SC7180, dengan rail UFS yang cocok
+  dengan vendor: L19 (vcc 2,96 V), L12 (vccq2 1,8 V), L4 (vdda-phy 0,9 V),
+  L3 PM6150L (vdda-pll 1,2 V).
+- UFS host `qcom,ufshc`, PHY `qcom,sc7180-qmp-ufs-phy`, dan ICE, dengan reg,
+  interrupt, SMMU stream dan clock SC7180.
+
+[Run 48059464362](https://github.com/harapanhartono6-ops/Muse/actions/runs/48059464362)
+berhasil untuk semua job yang diminta, termasuk kompilasi DTS board:
+
+- DTB `rmx2061.dtb` berhasil dikompilasi; `fdtget` memverifikasi `realme,rmx2061`
+  sebagai compatible pertama, `msm-id=443`, `board-id=34`.
+- Object `phy-qcom-qmp.o`, `ufshcd.o`, `ufs-qcom.o` berhasil dikompilasi.
+- Node UFS dan PHY tetap `disabled`, sesuai harapan: driver UFS PHY untuk
+  SC7180/SM7150 belum ada di 5.15, sehingga PHY belum bisa mengikat driver.
+
+Ini bukan kernel yang bisa boot dan bukan paket flash. UFS PHY untuk SC7180/
+SM7150 (`phy-qcom-qmp-ufs.c`, `sm7150_ufsphy_cfg`) baru tersedia sekitar 6.9;
+backport-nya masih diperlukan agar storage dapat berfungsi. Reserved memory dan
+nilai regulator selain UFS juga belum divalidasi terhadap peta memori XBL/ABL
+serta sumber daya perangkat yang sebenarnya.
+
 ## Pekerjaan kernel yang masih diperlukan
 
 | Tahap | Hasil yang harus dibuktikan |
