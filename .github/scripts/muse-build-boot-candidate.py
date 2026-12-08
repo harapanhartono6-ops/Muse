@@ -24,6 +24,8 @@ PAGE_SIZE = 4096
 def run(cmd, **kw):
     print('+', ' '.join(map(str, cmd)))
     kw.setdefault('check', True)
+    if 'cwd' in kw:
+        kw['cwd'] = str(kw['cwd'])
     return subprocess.run(cmd, **kw)
 
 def pad(data: bytes, size: int) -> bytes:
@@ -109,7 +111,7 @@ def main():
     # 4) Build Image + our DTB
     run(['make', '-j2', '-C', str(target), 'O=out', 'ARCH=arm64',
          'CROSS_COMPILE=aarch64-linux-gnu-', 'Image', 'qcom/rmx2061.dtb'],
-        cwd=target / 'arch/arm64/boot/dts')
+        cwd=str(target / 'arch/arm64/boot/dts'))
     image = target / 'out/arch/arm64/boot/Image'
     dtb = target / 'out/arch/arm64/boot/dts/qcom/rmx2061.dtb'
     assert image.exists() and dtb.exists()
