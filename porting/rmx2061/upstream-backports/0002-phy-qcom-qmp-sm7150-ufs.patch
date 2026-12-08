@@ -10,6 +10,7 @@ This only adds the PHY variant. The UFS host driver, regulator and SMMU
 support are separate from this change and are not provided here.
 
 diff --git a/drivers/phy/qualcomm/phy-qcom-qmp.h b/drivers/phy/qualcomm/phy-qcom-qmp.h
+index 000000000000..111111111111 100644
 --- a/drivers/phy/qualcomm/phy-qcom-qmp.h
 +++ b/drivers/phy/qualcomm/phy-qcom-qmp.h
 @@ -138,6 +138,10 @@ enum qphy_layout {
@@ -33,9 +34,11 @@ diff --git a/drivers/phy/qualcomm/phy-qcom-qmp.h b/drivers/phy/qualcomm/phy-qcom
  #endif /* __QCOM_QMP_PHY_H__ */
 
 diff --git a/drivers/phy/qualcomm/phy-qcom-qmp.c b/drivers/phy/qualcomm/phy-qcom-qmp.c
+index 000000000000..222222222222 100644
 --- a/drivers/phy/qualcomm/phy-qcom-qmp.c
 +++ b/drivers/phy/qualcomm/phy-qcom-qmp.c
-@@ static const struct qmp_phy_cfg sdm845_ufsphy_cfg = {
+@@ -3470,22 +3470,76 @@ static const struct qmp_phy_cfg sdm845_ufsphy_cfg = {
+ 	.is_dual_lane_phy	= true,
  	.no_pcs_sw_reset	= true,
  };
  
@@ -100,9 +103,10 @@ diff --git a/drivers/phy/qualcomm/phy-qcom-qmp.c b/drivers/phy/qualcomm/phy-qcom
  	QMP_PHY_INIT_CFG(QSERDES_V3_COM_SYSCLK_EN_SEL, 0x14),
  	QMP_PHY_INIT_CFG(QSERDES_V3_COM_SYS_CLK_CTRL, 0x06),
 diff --git a/drivers/phy/qualcomm/phy-qcom-qmp.c b/drivers/phy/qualcomm/phy-qcom-qmp.c
+index 222222222222..333333333333 100644
 --- a/drivers/phy/qualcomm/phy-qcom-qmp.c
 +++ b/drivers/phy/qualcomm/phy-qcom-qmp.c
-@@ static const struct of_device_id qcom_qmp_phy_of_match_table[] = {
+@@ -5600,11 +5600,17 @@ static const struct of_device_id qcom_qmp_phy_of_match_table[] = {
  	}, {
  		.compatible = "qcom,sdm845-qmp-ufs-phy",
  		.data = &sdm845_ufsphy_cfg,
