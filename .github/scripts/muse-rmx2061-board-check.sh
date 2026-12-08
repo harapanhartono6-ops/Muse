@@ -43,7 +43,7 @@ from pathlib import Path
 
 target, evidence = map(Path, sys.argv[1:])
 board = (evidence / 'rmx2061-board.dts').read_text()
-labels = set(re.findall(r'^(\w+):', board, re.M))
+labels = set(re.findall(r'^\s*(\w+):', board, re.M))
 refs = set(re.findall(r'<&(\w+)', board))
 refs |= set(re.findall(r'&(\w+)', board))
 in_tree = set()
@@ -51,7 +51,7 @@ for dtsi in ('sm7125.dtsi', 'sc7180.dtsi', 'pm6150.dtsi', 'pm6150l.dtsi'):
     text = (target / 'arch/arm64/boot/dts/qcom' / dtsi).read_text()
     in_tree |= set(re.findall(r'^\s*(\w+):', text, re.M))
     in_tree |= set(re.findall(r'<&(\w+)', text))
-undefined = sorted(refs - labels - in_tree - {'cpu', 'intc', 'gcc', 'rpmhcc', 'apps_smmu'})
+undefined = sorted(refs - labels - in_tree)
 report = {
     'board_labels': sorted(labels),
     'board_references': sorted(refs),
