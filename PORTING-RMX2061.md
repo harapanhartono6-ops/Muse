@@ -1,9 +1,11 @@
 # Port Linux 5.15.227 untuk RMX2061: status dan bukti
 
-**Status: tahap pemeriksaan kompatibilitas. Kernel RMX2061 5.15.227 belum
-terimplementasi, belum dibangun, dan belum diuji boot. Tidak ada paket flashable
-untuk port ini.** Branch `port/rmx2061-5.15` masih berisi source perangkat 4.14
-beserta alat penelitian port; nama branch tidak menyatakan versi source-nya.
+**Status: tahap awal port SoC dan pemeriksaan kompatibilitas. Kernel RMX2061
+5.15.227 lengkap belum terimplementasi, belum dibangun, dan belum diuji boot.
+Tidak ada paket flashable untuk port ini.** Branch `port/rmx2061-5.15` masih
+berisi source perangkat 4.14, bukti runtime, alat penelitian, dan backport DTS
+SoC yang diterapkan workflow pada checkout 5.15 terpisah. Nama branch tidak
+menyatakan versi source kernel pada root repository.
 
 ## Temuan dari source dan ROM
 
@@ -70,22 +72,55 @@ false
 ```
 
 Kernel yang berjalan adalah **Muse 4.14.357**, berbeda dari kernel HyperFusionX
-dalam boot bawaan arsip ROM. Commit source dan config persis untuk build Muse
-terpasang belum diketahui dari output ini. Angka hasil perbandingan config pada
-bagian berikut tetap berasal dari boot HyperFusionX dalam arsip ROM.
+dalam boot bawaan arsip ROM. Arsip `evidence.tar` yang dikirim pengguna kemudian
+menyediakan config Muse persis dari `/proc/config.gz` dan identitas runtime.
+Commit source build Muse terpasang tetap belum diketahui.
+
+| Bukti runtime | Nilai yang terbaca |
+| --- | --- |
+| Config Muse | 170.994 byte setelah dekompresi |
+| SHA-256 config | `fda3d776cff04476b5d8f2cc495c944f2be14347aadb792793916da99f113a09` |
+| SoC | SDM720G / Snapdragon, ID 443, revisi 1.1 |
+| DT model / compatible | `IDP`; `qcom,atoll-ab-idp`, `qcom,atoll-ab`, `qcom,idp` |
+| DT `qcom,msm-id` | `<443 0>` |
+| DT `qcom,board-id` | `<34 0>` |
+| LCD | `nt36672c`, `jdi vdo mode` |
+| Touch | JDI, versi `0xNVT_JDI08` |
+| Firmware touch | `tp/19721/FW_NT36672C_NF_JDI.img` |
+| `boot` / `recovery` | `/dev/block/sde11` / `/dev/block/sde23` |
+| `dtbo` / `vbmeta` | `/dev/block/sde19` / `/dev/block/sde18` |
+
+SHA-256 arsip adalah
+`8dffc7fbaf51061de5dd07e3ee002a7db50d290795cecb11d5f2f153b5dfeef2`.
+Collector berhasil berjalan di HP: `read-errors.txt` kosong; hanya properti
+`qcom,pmic-id` yang tidak tersedia. Target symlink sama pada dua awalan
+`/dev/block/by-name` dan `/dev/block/bootdevice/by-name`. Tidak ada isi partisi
+yang dibaca. Bukti config dan ringkasan terpilih tersedia di
+[porting/rmx2061/runtime](porting/rmx2061/runtime); arsip mentah tidak dipublikasikan.
 
 Akses root dari terminal telah dikonfirmasi, dengan konteks SELinux KernelSU
-`u:r:ksu:s0`. Properti `ro.build.ab_update=false`, bersama slot suffix kosong,
-menunjukkan ROM melaporkan konfigurasi non-A/B. Nama dan target partisi boot masih
-perlu dicatat dari symlink perangkat.
+`u:r:ksu:s0`. Properti `ro.build.ab_update=false`, slot suffix kosong, dan nama
+partisi tanpa suffix slot konsisten dengan konfigurasi non-A/B. Runtime
+melaporkan `verifiedbootstate=green` dan `vbmeta.device_state=locked`; properti
+dari userspace ber-root ini tidak cukup untuk memastikan kondisi bootloader
+secara independen.
+
+Perbandingan config Muse dengan HyperFusionX dari ROM menemukan **20 simbol
+berbeda**, termasuk simbol yang tidak ada pada salah satu config. Perbedaannya
+mencakup localversion/hostname, Kprobes, integrasi KernelSU/SUSFS, fast charge,
+dan tiga parameter ambang memori. Opsi hardware utama ATOLL, pinctrl, GCC,
+LLCC, KGSL, ION, UFS, Binder, module/MODVERSIONS dan pstore tetap sama-sama `y`.
+Daftar perbedaan ada di `runtime/evidence.json`. Ini tidak membuktikan isi
+source driver kedua build sama; perbandingan 5.15 untuk Muse dilakukan tersendiri.
 
 Pengguna memakai **OrangeFox** dan dapat masuk recovery tanpa PC. Ini mengonfirmasi
 akses recovery; versi OrangeFox, keberadaan backup boot Muse yang sekarang, dan
 keberhasilan restore backup tersebut belum dikonfirmasi.
 
-## Ambil config dan identitas board dari kernel yang sedang berjalan
+## Mengulang pengumpulan setelah kernel atau ROM berubah
 
-Agar config HyperFusionX di arsip tidak disamakan dengan Muse yang aktif, tersedia
+Pengumpulan untuk kernel Muse di atas sudah selesai; tidak perlu diulang selama
+build yang terpasang tetap sama. Jika kernel/ROM berubah, tersedia
 [script pengumpul data](.github/scripts/muse-device-audit.sh). Dari terminal HP:
 
 ```sh
@@ -116,40 +151,64 @@ boot Muse saat ini masih perlu diketahui sebelum uji boot di tahap berikutnya.
 
 ## Hasil GitHub Actions yang sudah diverifikasi
 
-[Run 47994176805](https://github.com/harapanhartono6-ops/Muse/actions/runs/47994176805)
-berhasil pada commit `0a756adde74a7db6bf379aebc4b8393b39d4b425`:
+[Run 48006349222](https://github.com/harapanhartono6-ops/Muse/actions/runs/48006349222)
+berhasil pada commit `3b8d881` untuk seluruh job yang diminta:
 
-- **19 pengujian** auditor berhasil.
-- Audit ROM berhasil: **28.808.563 byte** lewat **29 permintaan HTTPS range**.
-  Config yang dihasilkan sama persis dengan ekstraksi boot asli secara terpisah.
-- Inventaris source berhasil.
-- Config asli diselesaikan dengan `olddefconfig` pada source upstream 5.15.227:
-  **565 setting aktif asli tidak muncul** dan **1 setting berubah**.
-- Build Image generik dilewati karena tidak diminta. Tidak ada kernel port yang
-  dikompilasi atau diuji boot dalam run ini.
+- Pengujian alat bukti, inventaris source, audit ROM, perbandingan config ROM,
+  perbandingan config Muse, dan uji source SM7125 semuanya lulus.
+- Build Image generik tetap dilewati karena tidak diminta. **Tidak ada kernel
+  RMX2061, boot image, atau paket flash yang dihasilkan.**
 
-| Setting asli ROM | Hasil config upstream 5.15.227 |
+Hasil perbandingan config pada source 5.15.227 yang dipin:
+
+| Config asli | Setting aktif tidak muncul | Setting berubah |
+| --- | --- | --- |
+| HyperFusionX dari ROM | 565 | 1 |
+| Muse yang berjalan | 561 | 1 |
+
+Satu-satunya setting berubah pada keduanya adalah
+`CONFIG_USB_GADGET_VBUS_DRAW` (`900` menjadi `2`). Selisih 565 dan 561 berasal
+dari perbedaan kedua config 4.14, bukan dari dukungan perangkat. Pengelompokan
+setting aktif yang tidak muncul pada config Muse: 21 ATOLL/SM7125/SDMMAGPIE,
+4 KGSL/GPU, 8 display/SDE, 2 ION, 3 audio/SLIMBUS, 2 Wi-Fi, 4 kamera/video, dan
+77 opsi KernelSU/SUSFS/vendor. Angka ini menunjukkan cakupan pekerjaan, bukan
+jumlah driver yang harus ditulis dari nol.
+
+Setting hardware yang dipertahankan oleh resolusi Kconfig pada kedua config:
+
+| Setting asli | Hasil config upstream 5.15.227 |
 | --- | --- |
 | `CONFIG_ARCH_ATOLL=y` | Tidak muncul |
 | `CONFIG_QCOM_KGSL=y` | Tidak muncul |
 | `CONFIG_ION=y` | Tidak muncul |
 | `CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE=y` | Tidak muncul |
+| `CONFIG_PINCTRL_ATOLL=y`, `CONFIG_SM_GCC_ATOLL=y` | Tidak muncul |
+| `CONFIG_QCOM_ATOLL_LLCC=y` | Tidak muncul |
+| `CONFIG_PINCTRL_SC7180`, `CONFIG_SC_GCC_7180` | `n` (tidak diminta config asli) |
+| `CONFIG_QCOM_LLCC=y` | Tetap `y` |
 | `CONFIG_ANDROID_BINDER_IPC=y` | Tetap `y` |
 | `CONFIG_SCSI_UFS_QCOM=y` | Tetap `y` |
 | `CONFIG_MODULES=y`, `CONFIG_MODVERSIONS=y` | Tetap `y` |
 
-Jumlah tersebut mencakup setting vendor, opsi lama, dan perubahan dependensi;
-bukan hitungan jumlah driver yang perlu ditulis. Simbol yang tidak muncul pada
-config hasil resolusi belum tentu tidak ada pada seluruh source Kconfig. Binder,
-UFS, dan module options yang tetap aktif tidak membuktikan kesamaan ABI dengan
-kernel 4.14 atau bahwa module/vendor binaries lama bisa dipakai di 5.15.
+Simbol yang tidak muncul pada config hasil resolusi belum tentu tidak ada pada
+seluruh source Kconfig; bisa juga hanya tidak dipilih atau dependensinya berbeda.
+Binder, UFS, dan module options yang tetap aktif tidak membuktikan kesamaan ABI
+dengan kernel 4.14 atau bahwa module/vendor binaries lama bisa dipakai di 5.15.
 
-Artefak run tersedia pada halaman Actions: `NOT-FLASHABLE-rom-evidence-47994176805`
-dan `NOT-FLASHABLE-config-gap-5.15.227-47994176805`. Retensi artefak 14 hari;
-workflow dapat dijalankan ulang selama mirror masih menyediakan isi yang sama.
+[Run 47994176805](https://github.com/harapanhartono6-ops/Muse/actions/runs/47994176805)
+sebelumnya berhasil untuk audit ROM saja pada commit `0a756ad` dengan **19
+pengujian**: audit ROM mengunduh **28.808.563 byte** lewat **29 permintaan HTTPS
+range**, dan config yang dihasilkan sama persis dengan ekstraksi boot terpisah.
 Run pertama gagal karena mirror menolak User-Agent bawaan Python; auditor kini
-mengidentifikasi diri sebagai `Muse-RMX2061-ROM-Audit/1.0` dan akses telah diuji
-berhasil dari lokal maupun runner GitHub.
+mengidentifikasi diri sebagai `Muse-RMX2061-ROM-Audit/1.0`.
+
+Artefak run 48006349222 (retensi 14 hari):
+
+- `NOT-FLASHABLE-rom-evidence-48006349222` (ID `16143378610`)
+- `NOT-FLASHABLE-config-gap-rom-5.15.227-48006349222` (ID `16143052580`)
+- `NOT-FLASHABLE-config-gap-muse-runtime-5.15.227-48006349222` (ID `16143163005`)
+- `NOT-FLASHABLE-sm7125-source-probe-48006349222` (ID `16144056437`)
+- `muse-source-audit-48006349222` (ID `16143162847`)
 
 ## Cara menjalankan lewat GitHub Actions dari HP
 
@@ -161,21 +220,29 @@ memicu pemeriksaan tanpa perlu mengubah branch default.
 
 Workflow terdiri dari:
 
-1. **Test auditor ROM** tanpa akses jaringan. Menguji protokol range, batas ukuran,
-   boot header, gzip, DTB, checksum, dan penolakan metadata perangkat lain.
+1. **Test alat bukti** tanpa akses jaringan. Menguji protokol range, batas ukuran,
+   boot header, gzip, DTB, checksum, metadata perangkat dan semantik perbandingan
+   config (simbol tidak muncul dibedakan dari `n`).
 2. **Inventaris source** 4.14 dan ketergantungan vendor yang ada.
 3. **Audit ROM**: membaca central directory ZIP serta anggota yang dipilih melalui
    HTTPS range. Batas unduhan 48 MiB; gagal jika server mengembalikan file penuh.
    Memeriksa identitas `RMX2061` dan checksum boot yang telah dicatat.
-4. **Perbandingan config**: checkout source 5.15.227 yang dipin, menjalankan
-   `olddefconfig` dengan config asli ROM, lalu mencatat setting yang hilang atau
-   berubah. Ini kompilasi alat konfigurasi host, bukan build kernel perangkat.
-5. **Build upstream generik**, opsional dan default **off**. Jika diminta, hasilnya
+4. **Perbandingan config ROM dan Muse**, dua job matrix terpisah pada source
+   5.15.227 yang dipin. Keduanya menjalankan `olddefconfig` dan mencatat setting
+   aktif asli yang tidak muncul atau berubah. Simbol baru serta setting yang
+   semula `n` tidak termasuk hitungan tersebut. Ini kompilasi alat konfigurasi
+   host, bukan build kernel perangkat. Hash config Muse diperiksa sebelum dipakai.
+5. **Uji source SM7125**: menerapkan backport DTS upstream, mengompilasi DTS SoC
+   uji serta tiga object ARM64 pinctrl/GCC/LLCC, dan membandingkan tabel LLCC
+   vendor dengan SC7180. Tidak mengompilasi Image atau board RMX2061.
+6. **Build upstream generik**, opsional dan default **off**. Jika diminta, hasilnya
    diberi nama `GENERIC-NOT-FOR-RMX2061.Image`. Tidak dipaketkan untuk flash.
 
-Opsi `inspect_rom` berlaku untuk pemicu manual; push script/workflow menjalankan
-audit ROM dan perbandingan config secara otomatis. Pemeriksaan config bergantung
-pada audit ROM yang berhasil dan keberadaan config tertanam.
+Opsi `inspect_rom` berlaku untuk pemicu manual; push script/workflow atau bukti
+port menjalankan audit ROM dan perbandingan config secara otomatis. Perbandingan
+Muse dan uji source SM7125 tidak memerlukan unduhan ROM yang berhasil. Jika
+`inspect_rom=false`, matrix hanya memeriksa Muse; jika audit ROM diminta tetapi
+gagal, perbandingan ROM juga dinyatakan gagal, tanpa menggantinya dengan Muse.
 
 Artefak pemeriksaan memuat `rom-evidence.json`, config asli ROM, daftar file ZIP,
 metadata OTA, hash image, detail board/driver compatible, config hasil resolusi,
@@ -185,6 +252,62 @@ disimpan oleh auditor.** Hanya build generik opsional yang mengunggah Image baru
 `olddefconfig` membuang simbol yang tidak dikenal dan dapat mematikan opsi karena
 dependensinya berbeda. Simbol yang bertahan juga belum membuktikan kompatibilitas
 driver. Jangan memakai config hasil resolusi sebagai resep build RMX2061.
+
+## Jalur SM7125 yang sedang diuji
+
+Upstream menambahkan DTS SM7125 melalui commit
+[`72fbf05149bd451e7222c2ed1e3823972f19df9c`](https://github.com/torvalds/linux/commit/72fbf05149bd451e7222c2ed1e3823972f19df9c),
+`arm64: dts: qcom: Add SM7125 device tree`, yang tersedia di Linux 6.7.
+Patch asli disimpan dengan atribusi dan lisensinya di
+[upstream-backports](porting/rmx2061/upstream-backports).
+DTS tersebut memakai `sc7180.dtsi` dan mengganti compatible delapan CPU menjadi
+`qcom,kryo465`. Ini jalur reuse source SoC; bukan bukti semua board SM7125 dapat
+memakai DTS SC7180 tanpa perubahan.
+
+| Bagian vendor aktif | Kandidat upstream 5.15.227 | Bukti / batasan |
+| --- | --- | --- |
+| `PINCTRL_ATOLL` | `PINCTRL_SC7180`, `pinctrl-sc7180.c` | Driver tersedia; pin/function board belum seluruhnya dibandingkan |
+| `SM_GCC_ATOLL` | `SC_GCC_7180`, `gcc-sc7180.c` | Driver tersedia; ID clock/binding vendor tidak otomatis sama |
+| `QCOM_ATOLL_LLCC` | `QCOM_LLCC`, tabel `sc7180_data` | Empat slice cocok pada seluruh 12 field numerik bersama |
+
+Tabel LLCC cocok untuk CPUSS (256 KiB), modem (128 KiB), GPUHTW (128 KiB), dan
+GPU (128 KiB). Field baru upstream `write_scid_en` tidak ditulis pada initializer
+SC7180 sehingga bernilai nol. Binding DT, layout register dan API client masih
+perlu ditinjau; kecocokan tabel tidak menjamin kompatibilitas bagian tersebut.
+
+Workflow menerapkan patch pada checkout **5.15.227 terpisah**, lalu membangun
+DTS SoC sementara dan object driver untuk menguji kelayakan backport. Hasil run
+48006349222:
+
+- Patch upstream diterapkan bersih pada `9bdc23a2`.
+- Tiga object ARM64 (`pinctrl-sc7180.o`, `gcc-sc7180.o`, `llcc-qcom.o`) berhasil
+  dikompilasi; header ELF64 AArch64 `REL` tercatat.
+- DTS SoC sementara berhasil dikompilasi tanpa error phandle. `fdtget`
+  memverifikasi `compatible` root `qcom,sm7125` dan kedelapan CPU
+  `qcom,kryo465`; hasil dekompilasi berisi 8 node CPU.
+- Perbandingan tabel LLCC: `all_shared_fields_match: true` untuk 4 slice.
+- Hanya source, config, hash dan log yang diunggah; tidak ada DTB biner, object
+  atau Image pada artefak uji ini.
+
+Kompilasi ini membuktikan patch DTS dan tiga driver dasar dapat dibangun pada
+5.15.227. Ini **bukan** bukti boot, bukan board RMX2061, dan tidak memvalidasi
+register, regulator, atau ABI vendor.
+
+`sc7180.dtsi` pada target 5.15.227 belum memuat node UFS maupun LLCC; clock XO
+default-nya 38,4 MHz. Node `remoteproc@4080000`, `video-codec@aa00000`, dan
+`wifi@18800000` merujuk reserved memory dari file board; DTS uji memakai region
+placeholder dari `sc7180-idp` yang **bukan** nilai RMX2061. Nilai sebenarnya harus
+diturunkan dari source/evidence perangkat. Patch SoC kecil ini tidak menutup
+kebutuhan UFS, PMIC/regulator, reserved memory, display, maupun ABI Android vendor.
+
+Firmware touch dan ID runtime memperkuat **`19721` sebagai kandidat source board**.
+DTS `19721/atoll-ab-idp-overlay.dts` cocok pada compatible, msm-id dan board-id,
+tetapi masih mengaktifkan display Visionox default, sedangkan unit pengguna
+melaporkan JDI. `19721/atoll-idp-overlay.dts` memilih display JDI tetapi ber-ID SoC
+407, bukan 443. Karena itu tidak satu pun boleh disalin sebagai board yang sudah
+tervalidasi. Panel JDI berada di `19721/dsi-panel-nt36672c-jdi-fhd-plus-video.dtsi`;
+touch di `19721/atoll-idp.dtsi` dan
+`drivers/input/touchscreen/oppo_touchscreen/Novatek/NT36672C_noflash`.
 
 ## Pekerjaan kernel yang masih diperlukan
 
@@ -207,7 +330,7 @@ Lokasi penting pada source perangkat sekarang:
 
 - `arch/arm64/configs/atoll_defconfig` dan
   `arch/arm64/boot/dts/{19771,19721,206B1,20711}`.
-  Board yang benar harus ditelusuri dari data runtime, bukan hanya nama folder.
+  Runtime menunjuk kandidat `19721`; variasi AB/JDI masih harus direkonsiliasi.
 - `drivers/gpu/msm` untuk KGSL dan `drivers/gpu/drm/msm` untuk display.
 - `drivers/staging/qcacld-3.0` dan `drivers/staging/qca-wifi-host-cmn` untuk Wi-Fi.
 - `drivers/media/platform/msm` untuk beberapa implementasi kamera/video dan
@@ -218,23 +341,15 @@ berarti driver display/kamera tidak ada; source ini menaruhnya di lokasi lain.
 
 ## Data HP yang masih dibutuhkan sebelum uji boot
 
-Kumpulkan dari terminal Android, tanpa menulis partisi:
+Config Muse, identitas board/SoC, firmware touch, properti build/AVB, serta nama
+dan target symlink partisi telah diperoleh dari arsip pengguna. Tidak perlu
+mengumpulkannya ulang kecuali kernel/ROM berubah. Properti bootloader kosong;
+status `green`/`locked` yang dilaporkan Android tetap belum diverifikasi secara
+independen. Akses OrangeFox tanpa PC sudah dikonfirmasi.
 
-```sh
-getprop ro.build.fingerprint
-getprop ro.boot.bootloader
-getprop ro.boot.verifiedbootstate
-getprop ro.boot.vbmeta.device_state
-```
-
-Output `uname -a`, identitas perangkat, slot suffix, status root, dan properti A/B
-sudah dilaporkan pada bagian data runtime; tidak perlu dikumpulkan ulang kecuali
-kernel/ROM berubah. Akses OrangeFox tanpa PC juga sudah dikonfirmasi.
-
-Data berikutnya adalah config Muse yang sedang berjalan, identitas board/SoC,
-dan nama partisi boot/recovery. Config dari boot HyperFusionX dalam ZIP ROM tidak
-menggantikan data tersebut. Versi OrangeFox, keberadaan backup boot Muse saat ini,
-dan kemampuan restore backup masih perlu dipastikan sebelum uji perangkat.
-Belum ada instruksi flash untuk port ini.
+Versi OrangeFox, keberadaan backup boot Muse saat ini, dan kemampuan restore
+backup masih perlu dipastikan sebelum uji perangkat. Kebutuhan ini tidak
+menghalangi penelitian dan kompilasi source di Actions. Belum ada instruksi
+flash untuk port ini.
 
 Referensi format image: [AOSP boot image header](https://source.android.com/docs/core/architecture/bootloader/boot-image-header).
