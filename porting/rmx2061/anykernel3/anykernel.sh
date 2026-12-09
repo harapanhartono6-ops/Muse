@@ -1,6 +1,6 @@
 ### AnyKernel3 Ramdisk Mod Script
-## osm0sis @ xda-developers
 ## RMX2061 (Realme 6 Pro) - Muse 5.15 port candidate
+## Based on osm0sis @ xda-developers; follows the Muse kernel package layout.
 
 properties() { '
 kernel.string=RMX2061 Muse 5.15.227 port candidate - NOT validated
@@ -9,12 +9,19 @@ do.modules=0
 do.systemless=1
 do.cleanup=1
 do.cleanuponabort=0
+
+# Supported devices (same set as the Muse kernel package)
 device.name1=RMX2061
-device.name2=RMX2061L1
-device.name3=
-device.name4=
-device.name5=
-supported.versions=
+device.name2=RMX2170
+device.name3=atoll
+device.name4=reatoll
+device.name5=realme6pro
+device.name6=realme7pro
+device.name7=rmx2061
+device.name8=rmx2170
+
+# Supported Android versions
+supported.versions=12-17
 supported.patchlevels=
 supported.vendorpatchlevels=
 '; } # end properties
@@ -23,13 +30,14 @@ supported.vendorpatchlevels=
 ### AnyKernel install
 ## boot files attributes
 boot_attributes() {
-set_perm_recursive 0 0 755 644 $RAMDISK/*;
-set_perm_recursive 0 0 750 750 $RAMDISK/init* $RAMDISK/sbin;
+  set_perm_recursive 0 0 755 644 $RAMDISK/*;
+  set_perm_recursive 0 0 750 750 $RAMDISK/init* $RAMDISK/sbin;
 } # end attributes
 
+
 # boot shell variables
-# Realme 6 Pro is non-A/B; both aliases point to the same boot block.
-BLOCK=/dev/block/by-name/boot;
+# Realme 6 Pro (RMX2061, atoll) is a non-A/B device.
+BLOCK=/dev/block/bootdevice/by-name/boot;
 IS_SLOT_DEVICE=0;
 RAMDISK_COMPRESSION=auto;
 PATCH_VBMETA_FLAG=auto;
@@ -39,7 +47,12 @@ PATCH_VBMETA_FLAG=auto;
 
 # boot install
 # Reuses the current boot partition's ramdisk (Muse 4.14) and swaps kernel+DTB.
-dump_boot;
+dump_boot; # use split_boot to skip ramdisk unpack, e.g. for devices with init_boot ramdisk
+
+# init.rc
+backup_file init.rc;
+replace_string init.rc "cpuctl cpu,timer_slack" "mount cgroup none /dev/cpuctl cpu" "mount cgroup none /dev/cpuctl cpu,timer_slack";
 
 write_boot;
+ui_print " " "  >> RMX2061 5.15 port candidate booted." " ";
 ## end boot install

@@ -22,8 +22,10 @@ printf '%s\n' \
 
 rm -rf "$OUT/ak3" && mkdir -p "$OUT/ak3"
 cp -r "$KIT/porting/rmx2061/anykernel3/." "$OUT/ak3/"
-# kernel + appended dtb, per AK3 Image.gz-dtb convention
-cat "$OUT/Image.gz" "$OUT/rmx2061.dtb" > "$OUT/ak3/Image.gz-dtb"
+# kernel + appended dtb, named zImage to match the Muse kernel package layout
+cat "$OUT/Image.gz" "$OUT/rmx2061.dtb" > "$OUT/ak3/zImage"
+test -s "$OUT/ak3/zImage"
+sha256sum "$OUT/ak3/zImage" > "$OUT/zImage.sha256"
 
 # AnyKernel3 core tooling is fetched at packaging time from the upstream repo.
 git clone --depth 1 https://github.com/osm0sis/AnyKernel3.git "$OUT/ak3-tools" \
@@ -34,8 +36,8 @@ cp "$OUT/ak3-tools/LICENSE" "$OUT/ak3/" 2>/dev/null || true
 
 (
   cd "$OUT/ak3"
-  zip -qr "$ZIP" META-INF tools Image.gz-dtb anykernel.sh LICENSE 2>/dev/null || \
-  zip -qr "$ZIP" META-INF tools Image.gz-dtb anykernel.sh
+  zip -qr "$ZIP" META-INF tools zImage anykernel.sh banner LICENSE 2>/dev/null || \
+  zip -qr "$ZIP" META-INF tools zImage anykernel.sh banner
 )
 test -s "$ZIP"
 sha256sum "$ZIP" > "$OUT/RMX2061-5.15-port-candidate.sha256"
