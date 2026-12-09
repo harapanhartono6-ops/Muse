@@ -93,6 +93,7 @@ def main():
          '--enable', 'SERIAL_EARLYCON', '--enable', 'SERIAL_MSM',
          '--enable', 'SERIAL_MSM_CONSOLE', '--enable', 'DEVMEM',
          '--enable', 'PSTORE', '--enable', 'PSTORE_RAM',
+         '--enable', 'PSTORE_CONSOLE', '--enable', 'PSTORE_PMSG',
          '--enable', 'DM_CRYPT', '--enable', 'DM_VERITY',
          '--enable', 'ANDROID_BINDER_IPC', '--enable', 'ANDROID_BINDERFS',
          '--enable', 'STAGING', '--enable', 'ANDROID',
@@ -108,6 +109,8 @@ def main():
     run(['make', '-C', str(target), 'O=out', 'ARCH=arm64',
          'CROSS_COMPILE=aarch64-linux-gnu-', 'olddefconfig'])
     shutil.copyfile(cfg, outdir / 'candidate.config')
+    for sym in ('PSTORE', 'PSTORE_RAM', 'PSTORE_CONSOLE', 'PSTORE_PMSG'):
+        assert f'CONFIG_{sym}=y' in cfg.read_text(), sym
 
     # 4) Build Image + our DTB
     run(['make', '-j2', '-C', str(target), 'O=out', 'ARCH=arm64',
