@@ -12,6 +12,7 @@ on:
       - .github/scripts/muse-sm7125-probe.sh
       - .github/scripts/muse-rmx2061-board-check.sh
       - .github/scripts/muse-build-boot-candidate.py
+      - .github/scripts/muse-package-anykernel.sh
       - .github/scripts/tests/**
       - drivers/soc/qcom/llcc-atoll.c
       - porting/rmx2061/**
@@ -264,6 +265,8 @@ jobs:
           sudo apt-get install -y build-essential gcc-aarch64-linux-gnu bc bison flex libssl-dev libelf-dev device-tree-compiler
       - name: Build boot candidate
         run: python3 port-kit/.github/scripts/muse-build-boot-candidate.py upstream port-kit evidence
+      - name: Package AnyKernel3 flashable zip (debug only)
+        run: bash port-kit/.github/scripts/muse-package-anykernel.sh port-kit evidence
       - name: Upload boot candidate evidence (NOT for flashing)
         if: always()
         uses: actions/upload-artifact@v4
