@@ -22,10 +22,12 @@ printf '%s\n' \
 
 rm -rf "$OUT/ak3" && mkdir -p "$OUT/ak3"
 cp -r "$KIT/porting/rmx2061/anykernel3/." "$OUT/ak3/"
-# kernel + appended dtb, named zImage to match the Muse kernel package layout
-cat "$OUT/Image.gz" "$OUT/rmx2061.dtb" > "$OUT/ak3/zImage"
-test -s "$OUT/ak3/zImage"
-sha256sum "$OUT/ak3/zImage" > "$OUT/zImage.sha256"
+# Kernel + appended DTB, named zImage-dtb on purpose: AnyKernel3 removes the
+# vendor kernel_dtb from the active boot image when the name ends in -dtb, so
+# only our overlap-free DTB is used. The vendor dtbo partition is not touched.
+cat "$OUT/Image.gz" "$OUT/rmx2061.dtb" > "$OUT/ak3/zImage-dtb"
+test -s "$OUT/ak3/zImage-dtb"
+sha256sum "$OUT/ak3/zImage-dtb" > "$OUT/zImage-dtb.sha256"
 
 # AnyKernel3 core tooling is fetched at packaging time from the upstream repo.
 git clone --depth 1 https://github.com/osm0sis/AnyKernel3.git "$OUT/ak3-tools" \
@@ -36,8 +38,8 @@ cp "$OUT/ak3-tools/LICENSE" "$OUT/ak3/" 2>/dev/null || true
 
 (
   cd "$OUT/ak3"
-  zip -qr "$ZIP" META-INF tools zImage anykernel.sh banner LICENSE 2>/dev/null || \
-  zip -qr "$ZIP" META-INF tools zImage anykernel.sh banner
+  zip -qr "$ZIP" META-INF tools zImage-dtb anykernel.sh banner LICENSE 2>/dev/null || \
+  zip -qr "$ZIP" META-INF tools zImage-dtb anykernel.sh banner
 )
 test -s "$ZIP"
 sha256sum "$ZIP" > "$OUT/RMX2061-5.15-port-candidate.sha256"

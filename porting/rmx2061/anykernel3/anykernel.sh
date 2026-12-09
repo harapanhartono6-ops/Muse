@@ -46,12 +46,13 @@ PATCH_VBMETA_FLAG=auto;
 . tools/ak3-core.sh;
 
 # boot install
-# Reuses the current boot partition's ramdisk (Muse 4.14) and swaps kernel+DTB.
+# Keeps the active boot ramdisk and swaps in our kernel plus appended DTB.
 dump_boot; # use split_boot to skip ramdisk unpack, e.g. for devices with init_boot ramdisk
 
-# init.rc
-backup_file init.rc;
-replace_string init.rc "cpuctl cpu,timer_slack" "mount cgroup none /dev/cpuctl cpu" "mount cgroup none /dev/cpuctl cpu,timer_slack";
+# Drop the vendor DTB stored in the boot image. Kernel 5.15 rejects the
+# overlapping reserved-memory regions in that older DTB, and our appended DTB
+# is used instead. The dtbo partition is left untouched.
+rm -f $SPLITIMG/kernel_dtb $SPLITIMG/dtb;
 
 write_boot;
 ui_print " " "  >> RMX2061 5.15 port candidate booted." " ";
