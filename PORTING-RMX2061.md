@@ -368,6 +368,26 @@ memakai ramdisk-nya (Muse 4.14), dan mengganti kernel dengan Image.gz 5.15.227
 Ini kandidat debug: belum divalidasi di hardware, UFS baru diaktifkan, banyak
 driver masih belum ada. JANGAN di-flash tanpa backup boot yang bisa dipulihkan.
 
+
+### Perbaikan boot: ramdisk ROM asli + temuan init panic
+
+Diagnosis dari pstore (ramoops) yang dikirim pengguna:
+
+- Kernel 5.15 **semp at boot sampai userspace**, lalu `panic - not syncing:
+  Attempted to kill init! exitcode=0x00000007`.
+- Penyebabnya ramdisk: AnyKernel3 memakai ramdisk boot aktif (Muse 4.14),
+  yang init-nya tidak cocok dengan kernel 5.15 (ABI/selinux/fstab).
+- Solusi: audit ROM kini mengekstrak `rom-ramdisk.gz` dari boot.img asli, dan
+  build kandidat memakai ramdisk ROM tersebut (bukan placeholder).
+
+Run 48294407923 menghasilkan `RMX2061-5.15-port-candidate.zip` (14.803.208 byte)
+di artefak `NOT-FLASHABLE-boot-candidate-48294407923`, dengan ramdisk ROM asli
+(1.522.905 byte) + kernel 5.15.227 + DTB RMX2061. Self-verification:
+`boot header v2, kernel gzip, dtb at 0x1f00000`.
+
+Masih kandidat debug: belum divalidasi, dan kalau ramdisk ROM juga gagal, berarti
+perlu ramdisk Android 5.15 (donor) bukan cuma kernel 5.15.
+
 ## Pekerjaan kernel yang masih diperlukan
 
 ### Backport UFS PHY SC7180/SM7150
