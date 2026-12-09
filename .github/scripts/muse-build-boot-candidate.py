@@ -168,7 +168,7 @@ def main():
         f.seek(20); f.write(struct.pack('<I', kload))             # kernel_addr
         f.seek(24); f.write(struct.pack('<I', len(ramdisk)))      # ramdisk_size
         f.seek(28); f.write(struct.pack('<I', rload))             # ramdisk_addr
-        f.seek(32); f.write(struct.pack('<I', 0x100))             # second_size (tags)
+        f.seek(32); f.write(struct.pack('<I', len(dtb.read_bytes())))  # second_size = DTB size
         f.seek(36); f.write(struct.pack('<I', tload))             # second_addr (dtb)
         f.seek(40); f.write(struct.pack('<I', 0x100))            # tags_addr
         f.seek(44); f.write(b'bootdebug_rmx2061\0'.ljust(16, b'\0'))  # name
