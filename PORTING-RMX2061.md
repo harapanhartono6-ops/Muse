@@ -340,6 +340,21 @@ backport-nya masih diperlukan agar storage dapat berfungsi. Reserved memory dan
 nilai regulator selain UFS juga belum divalidasi terhadap peta memori XBL/ABL
 serta sumber daya perangkat yang sebenarnya.
 
+
+## Kandidat boot pertama (debug, bukan untuk flash tanpa backup)
+
+Run 48204247648 berhasil membangun `boot-candidate.img` (11.964.416 byte):
+
+- Kernel Image 5.15.227 di-resolve dari source upstream yang dipin, DTB `rmx2061.dtb`
+  (identitas 443/34 terverifikasi).
+- Repack boot header v2 (page 4096), kernel gzip, ramdisk placeholder.
+- UFS host dan PHY diaktifkan (`status = "okay"`).
+- Self-verification: magic `ANDROID!`, header_version 2, page 4096, dtb_addr 0x1f00000.
+
+Penting: ramdisk masih placeholder (bukan ramdisk asli ROM), jadi ini hanya untuk
+menguji apakah kernel 5.15 mau naik dan log-nya terbaca. Belum untuk dipakai
+harian, dan JANGAN di-flash tanpa backup boot yang bisa dipulihkan.
+
 ## Pekerjaan kernel yang masih diperlukan
 
 ### Backport UFS PHY SC7180/SM7150
