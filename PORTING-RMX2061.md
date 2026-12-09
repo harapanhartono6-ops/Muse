@@ -355,6 +355,19 @@ Penting: ramdisk masih placeholder (bukan ramdisk asli ROM), jadi ini hanya untu
 menguji apakah kernel 5.15 mau naik dan log-nya terbaca. Belum untuk dipakai
 harian, dan JANGAN di-flash tanpa backup boot yang bisa dipulihkan.
 
+
+### Flashable AnyKernel3 zip (debug candidate)
+
+Run 48262840862 menghasilkan `RMX2061-5.15-port-candidate.zip` (14.802.808 byte)
+di artefak `NOT-FLASHABLE-boot-candidate-48262840862` (ID 16264347626, retensi 14 hari).
+
+Cara kerjanya ala Muse kernel: AnyKernel3 membaca boot partition yang aktif,
+memakai ramdisk-nya (Muse 4.14), dan mengganti kernel dengan Image.gz 5.15.227
++ DTB RMX2061. Artinya ramdisk yang dipakai persis yang sekarang boot.
+
+Ini kandidat debug: belum divalidasi di hardware, UFS baru diaktifkan, banyak
+driver masih belum ada. JANGAN di-flash tanpa backup boot yang bisa dipulihkan.
+
 ## Pekerjaan kernel yang masih diperlukan
 
 ### Backport UFS PHY SC7180/SM7150
