@@ -388,6 +388,22 @@ di artefak `NOT-FLASHABLE-boot-candidate-48294407923`, dengan ramdisk ROM asli
 Masih kandidat debug: belum divalidasi, dan kalau ramdisk ROM juga gagal, berarti
 perlu ramdisk Android 5.15 (donor) bukan cuma kernel 5.15.
 
+
+### Fix boot header second_size (DTB) dan kesimpulan dtbo
+
+Kernel 5.15.227 SEMPAT BOOT (banner di console-ramoops) dan UFS `sda`
+muncul, tapi init gagal (`Attempted to kill init, exitcode 7`). Dua jejak
+overlap reserved-memory (`removed_region vs modem`, `disp_rdump vs cont_splash`)
+muncul di log kernel 5.15 — ini dari DTB **vendor (dtbo)**, bukan DTS kita,
+karena bootloader Realme memakai dtbo untuk memilih board.
+
+Build boot-candidate.img sebelumnya menulis `second_size=0x100` (salah),
+sehingga bootloader mengabaikan DTB di boot image. Sudah diperbaiki menjadi
+ukuran DTB sebenarnya. Namun zip AnyKernel3 tidak memakai boot-candidate.img,
+melainkan `zImage` (kernel+DTB appended) dan ramdisk boot aktif; bootloader
+tetap bisa memakai dtbo. Overlap di DTB vendor kemungkinan penyebab init gagal
+(kernel 5.15 menolak reserved-memory overlap).
+
 ## Pekerjaan kernel yang masih diperlukan
 
 ### Backport UFS PHY SC7180/SM7150
