@@ -268,6 +268,12 @@ jobs:
         with:
           name: NOT-FLASHABLE-rom-evidence-${{ github.run_id }}
           path: rom-evidence
+      - name: Move ROM ramdisk into evidence dir
+        run: |
+          mkdir -p evidence
+          test -s rom-evidence/rom-ramdisk.gz
+          cp rom-evidence/rom-ramdisk.gz evidence/rom-ramdisk.gz
+          ls -la evidence/rom-ramdisk.gz
       - name: Build boot candidate
         run: python3 port-kit/.github/scripts/muse-build-boot-candidate.py upstream port-kit evidence
       - name: Package AnyKernel3 flashable zip (debug only)
