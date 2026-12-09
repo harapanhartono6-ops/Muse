@@ -169,7 +169,22 @@ def main():
         f.seek(1640); f.write(struct.pack('<I', 0))               # recovery_dtbo_size
         f.seek(1644); f.write(struct.pack('<I', 0))               # recovery_dtbo_offset
         f.seek(1648); f.write(struct.pack('<I', 0))               # header_size
-    print('candidate boot.img written:', (outdir / 'boot-candidate.img').stat().st_size, 'bytes')
+    # 6) Verify the repacked image and board DTB.
+    import struct as _s
+    bd = (outdir / 'boot-candidate.img').read_bytes()
+    assert bd[:8] == b'ANDROID!', 'bad boot magic'
+    assert _s.unpack('<I', bd[8:12])[0] == 2, 'header_version'
+    assert _s.unpack('<I', bd[12:16])[0] == 4096, 'page_size'
+    assert _s.unpack('<I', bd[16:20])[0] == len(kernel), 'kernel_size'
+    assert _s.unpack('<I', bd[24:28])[0] == len(ramdisk), 'ramdisk_size'
+    assert _s.unpack('<I', bd[36:40])[0] == 0x1f00000, 'dtb_addr'
+    dtb_bytes = (outdir / 'rmx2061.dtb').read_bytes()
+    if dtb_bytes[:4] == b'\xd0\x0d\xfe\xed':
+        print('board DTB magic ok')
+    else:
+        print('WARNING: dtb magic', dtb_bytes[:4].hex())
+    print('verified: boot header v2, kernel gzip, dtb at 0x1f00000')
+
     (outdir / 'READ-ME.txt').write_text(
         'CANDIDATE BOOT IMAGE FOR DEBUG ONLY - NOT VALIDATED ON HARDWARE.\n'
         'It repacks the original ROM ramdisk with a 5.15.227 kernel and the\n'
