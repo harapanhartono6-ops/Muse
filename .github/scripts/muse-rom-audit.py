@@ -288,6 +288,15 @@ def collect(url, output, expected_boot_sha256):
         if hashlib.sha256(boot).hexdigest() != expected_boot_sha256:
             raise ValueError("ROM boot.img changed from the recorded source; review its new checksum")
         report, config = boot_inventory(boot)
+        # Keep the original boot ramdisk for the port build; it is the only
+        # ramdisk known to match this board's vendor userspace. Save the raw
+        # compressed ramdisk, not a full partition image.
+        page = report.get("page_size", 4096)
+        ksz = report.get("kernel_size")
+        rsz = report.get("ramdisk_size")
+        roff = ((page + ksz + page - 1) // page) * page if ksz else 0
+        if ksz and rsz and roff + rsz <= len(boot):
+            (output / "rom-ramdisk.gz").write_bytes(boot[roff:roff + rsz])
         del boot
         if config is not None:
             (output / "rom-kernel.config").write_bytes(config)

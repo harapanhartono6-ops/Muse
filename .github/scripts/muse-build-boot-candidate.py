@@ -127,18 +127,22 @@ def main():
         __import__('hashlib').sha256(dtb.read_bytes()).hexdigest() + '  rmx2061.dtb\n')
 
     # 5) Repack a candidate boot.img (kernel + dtb + ramdisk).
-    #    Prefer the original ROM ramdisk when supplied (env ORIGINAL_RAMDISK).
-    rd_src = Path(os.environ['ORIGINAL_RAMDISK']) if os.environ.get('ORIGINAL_RAMDISK') else None
-    if rd_src is None or not rd_src.exists():
-        # minimal placeholder ramdisk so the toolchain is testable
+    #    Use the original ROM boot ramdisk when available (matches vendor
+    #    userspace), else env ORIGINAL_RAMDISK, else a placeholder.
+    rd_src = None
+    cands = [outdir / 'rom-ramdisk.gz']
+    if os.environ.get('ORIGINAL_RAMDISK'):
+        cands.append(Path(os.environ['ORIGINAL_RAMDISK']))
+    for c in cands:
+        if c and Path(c).exists():
+            rd_src = Path(c)
+            break
+    if rd_src is None:
         import tempfile
         ph = outdir / ('placeholder-%d.txt' % os.getpid())
         with open(ph, 'w') as f:
             f.write('placeholder ramdisk - not bootable\n')
         rd_src = outdir / ('placeholder-ramdisk-%d.gz' % os.getpid())
-        ph = outdir / ('placeholder-%d.txt' % os.getpid())
-        with open(ph, 'w') as f:
-            f.write('placeholder ramdisk - not bootable\n')
         run(['gzip', '-c', str(ph)], stdout=rd_src.open('wb'))
     ramdisk = rd_src.read_bytes()
     # kernel image (compressed gzip) like the ROM
