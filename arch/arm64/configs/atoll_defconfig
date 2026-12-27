@@ -104,11 +104,14 @@ CONFIG_NR_CPUS=8
 CONFIG_PREEMPT=y
 #ifdef OPLUS_FEATURE_HEALTHINFO
 #wenbin.liu@PSW.BSP.MM, 2018/06/14 Delete for improve performance
+# Muse smoothness tweak: 250 Hz is the upstream arm64 default. 300 Hz is not
+# a power-of-two tick and produces more spurious wakeups on this SoC without
+# any benefit to tick-based load tracking.
 # CONFIG_HZ_100 is not set
-# CONFIG_HZ_250 is not set
-CONFIG_HZ_300=y
+CONFIG_HZ_250=y
+# CONFIG_HZ_300 is not set
 # CONFIG_HZ_1000 is not set
-CONFIG_HZ=300
+CONFIG_HZ=250
 #endif /* OPLUS_FEATURE_HEALTHINFO */
 CONFIG_MEMORY_HOTPLUG=y
 CONFIG_MEMORY_HOTPLUG_DEFAULT_ONLINE=y

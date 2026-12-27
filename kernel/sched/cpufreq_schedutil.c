@@ -993,15 +993,20 @@ static int sugov_init(struct cpufreq_policy *policy)
 	tunables->down_rate_limit_us =
 				cpufreq_policy_transition_delay_us(policy);
 	/*
-	 * Muse battery tweak: raise the schedutil up-rate limit so the governor
-	 * is less eager to jump to a higher CPU frequency. Fewer frequency
-	 * spikes while idling / browsing / gaming means less wasted energy and
-	 * cooler battery. down_rate is left responsive so the CPU still drops
-	 * frequency quickly under light load.
+	 * Muse smoothness tweak: the previous "battery" variant raised
+	 * up_rate_limit_us by 1ms and left hispeed_freq at 0, which disables
+	 * the hispeed path entirely. On atoll with HZ=300 that turned every
+	 * frequency ramp into a slow linear climb and caused visible jank on
+	 * touch/resume. Keep the upstream ramping delays and give hispeed a
+	 * moderate util floor instead:
+	 *   hispeed_freq = max_freq -> hispeed_util = 80% of capacity, a floor
+	 * that lifts light bursts without pinning the cluster high. Using max_freq
+	 * (rather than a raw kHz value) keeps the value meaningful across
+	 * sugov_tunables_restore(), which copies the field verbatim and applies
+	 * the same TARGET_LOAD scaling on re-registration.
 	 */
-	tunables->up_rate_limit_us += 1000;
-	tunables->hispeed_load = DEFAULT_HISPEED_LOAD;
-	tunables->hispeed_freq = 0;
+	tunables->hispeed_load = 75;
+	tunables->hispeed_freq = policy->cpuinfo.max_freq;
 
 	policy->governor_data = sg_policy;
 	sg_policy->tunables = tunables;
