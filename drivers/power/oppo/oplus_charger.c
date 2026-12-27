@@ -5561,7 +5561,16 @@ static void oplus_chg_get_battery_data(struct oplus_chg_chip *chip)
 	} else {
 		chip->smooth_soc = chip->soc;
 	}
-	if(!chip->healthd_ready && chip->smooth_switch == 1 && retry_counts < RETRY_COUNTS) {
+	/*
+	 * SOC_NOTIFY_READY came from the old healthd daemon, which no longer
+	 * exists on Android 17, so healthd_ready is never set there. Do not
+	 * discard a perfectly good gauge reading just because that legacy
+	 * handshake never happened: only force a retry when the value itself
+	 * is unusable. A valid SOC must reach ui_soc on the discharge path,
+	 * otherwise the percentage freezes until the next suspend/resume.
+	 */
+	if (chip->smooth_switch == 1 && retry_counts < RETRY_COUNTS &&
+			(chip->soc < 0 || chip->soc > 100)) {
 		chg_err(" test gauge soc[%d] \n", chip->soc);
 		chip->soc = -1;
 	}
